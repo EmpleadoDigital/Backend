@@ -50,6 +50,19 @@ describe('EncryptionService (AES-256-GCM)', () => {
     expect(() => service.decrypt(tamperedPayload)).toThrow();
   });
 
+  it('masks sensitive secrets showing only the requested visible characters', () => {
+    const service = createService(validHexKey);
+    const token = 'whsec_9876543210abcdef';
+
+    const masked = service.mask(token, 4);
+    expect(masked.endsWith('cdef')).toBe(true);
+    expect(masked).toContain('••••');
+    expect(masked).not.toContain('987654');
+
+    expect(service.mask('short')).toBe('••••••••');
+    expect(service.mask('')).toBe('');
+  });
+
   it('throws InternalServerErrorException when encryption key is missing or invalid', () => {
     expect(() => createService(undefined)).toThrow();
     expect(() => createService('too_short')).toThrow();

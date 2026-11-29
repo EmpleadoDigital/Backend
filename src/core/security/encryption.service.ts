@@ -54,4 +54,18 @@ export class EncryptionService {
       });
     }
   }
+
+  mask(secret: string, visibleSuffix = 4, visiblePrefix = 0): string {
+    if (!secret || secret.trim() === '') {
+      return '';
+    }
+    const clean = secret.trim();
+    if (clean.length <= visibleSuffix + visiblePrefix + 2) {
+      return '••••••••';
+    }
+    const prefix = visiblePrefix > 0 ? clean.slice(0, visiblePrefix) : '';
+    const suffix = visibleSuffix > 0 ? clean.slice(-visibleSuffix) : '';
+    const maskedLength = Math.max(clean.length - visiblePrefix - visibleSuffix, 6);
+    return `${prefix}${'•'.repeat(maskedLength)}${suffix}`;
+  }
 }
