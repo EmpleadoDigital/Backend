@@ -90,6 +90,30 @@ export class TokenService {
     });
   }
 
+  async verifyTwoFactorTempToken(
+    tempToken: string,
+  ): Promise<TempTwoFactorTokenPayload> {
+    const secret = this.requireSecret(
+      this.appConfig.jwt2faTempSecret,
+      'JWT_2FA_TEMP_SECRET',
+    );
+    try {
+      const payload =
+        await this.jwtService.verifyAsync<TempTwoFactorTokenPayload>(tempToken, {
+          secret,
+        });
+      if (payload.type !== '2fa_pending' || typeof payload.sub !== 'string') {
+        throw new UnauthorizedException('Token temporal 2FA invalido');
+      }
+      return payload;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      throw new UnauthorizedException('Token temporal 2FA invalido o expirado');
+    }
+  }
+
   async verifyRefreshToken(rawToken: string): Promise<RefreshTokenPayload> {
     const secret = this.requireSecret(
       this.appConfig.jwtRefreshSecret,
