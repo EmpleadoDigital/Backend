@@ -3,8 +3,9 @@ import { CoreModule } from './core/core.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { PlansModule } from './modules/plans/plans.module.js';
 
 @Module({
-  imports: [CoreModule, AuthModule, AuditLogModule, HealthModule],
+  imports: [CoreModule, AuthModule, AuditLogModule, HealthModule, PlansModule],
 })
 export class AppModule {}
