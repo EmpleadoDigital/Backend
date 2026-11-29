@@ -1,6 +1,8 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { AppConfigService } from '../config/app-config.service.js';
+import { TenantContextService } from '../security/tenant-context.service.js';
+import { createTenantExtension } from './prisma-tenant.extension.js';
 
 @Injectable()
 export class PrismaService
@@ -8,13 +10,37 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly logger = new Logger(PrismaService.name);
+  readonly extendedClient?: any;
 
-  constructor(private readonly appConfig: AppConfigService) {
+  constructor(
+    private readonly appConfig: AppConfigService,
+    @Optional() private readonly tenantContext?: TenantContextService,
+  ) {
     super(
       appConfig.databaseUrl
         ? { datasources: { db: { url: appConfig.databaseUrl } } }
         : undefined,
     );
+
+    if (this.tenantContext) {
+      this.extendedClient = this.$extends(createTenantExtension(this.tenantContext));
+      return new Proxy(this, {
+        get(target, prop, receiver) {
+          if (
+            target.extendedClient &&
+            prop in target.extendedClient &&
+            typeof prop === 'string' &&
+            !prop.startsWith('$') &&
+            prop !== 'onModuleInit' &&
+            prop !== 'onModuleDestroy' &&
+            prop !== 'isHealthy'
+          ) {
+            return target.extendedClient[prop];
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      });
+    }
   }
 
   async onModuleInit(): Promise<void> {

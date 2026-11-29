@@ -1,11 +1,15 @@
 import { Global, Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/app-config.module.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { GlobalHttpExceptionFilter } from './filters/http-exception.filter.js';
+import { RolesGuard } from './guards/roles.guard.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { EncryptionService } from './security/encryption.service.js';
+import { TenantContextService } from './security/tenant-context.service.js';
+import { TenantGuard } from './security/tenant.guard.js';
+import { TenantInterceptor } from './security/tenant.interceptor.js';
 
 @Global()
 @Module({
@@ -33,8 +37,22 @@ import { EncryptionService } from './security/encryption.service.js';
       provide: APP_FILTER,
       useClass: GlobalHttpExceptionFilter,
     },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TenantInterceptor,
+    },
     EncryptionService,
+    TenantContextService,
+    TenantGuard,
+    RolesGuard,
   ],
-  exports: [AppConfigModule, PrismaModule, EncryptionService],
+  exports: [
+    AppConfigModule,
+    PrismaModule,
+    EncryptionService,
+    TenantContextService,
+    TenantGuard,
+    RolesGuard,
+  ],
 })
 export class CoreModule {}

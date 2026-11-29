@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -14,6 +15,11 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../core/decorators/current-user.decorator.js';
+import {
+  AuditLogQueryDto,
+  PaginatedAuditLogsResponseDto,
+} from '../../audit-log/dto/audit-log.dto.js';
+import { AuditLogService } from '../../audit-log/services/audit-log.service.js';
 import { SecuritySessionDto } from '../dto/two-factor.dto.js';
 import type { AuthenticatedUser } from '../entities/authenticated-user.entity.js';
 import { TwoFactorService } from '../services/two-factor.service.js';
@@ -21,7 +27,25 @@ import { TwoFactorService } from '../services/two-factor.service.js';
 @ApiTags('Security')
 @Controller('security')
 export class SecurityController {
-  constructor(private readonly twoFactorService: TwoFactorService) {}
+  constructor(
+    private readonly twoFactorService: TwoFactorService,
+    private readonly auditLogService: AuditLogService,
+  ) {}
+
+  @Get('audit-logs')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary:
+      'Obtiene el historial de auditoria de eventos de seguridad del tenant o usuario autenticado',
+  })
+  @ApiOkResponse({ type: PaginatedAuditLogsResponseDto })
+  @ApiUnauthorizedResponse({ description: 'No autenticado' })
+  getAuditLogs(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: AuditLogQueryDto,
+  ): Promise<PaginatedAuditLogsResponseDto> {
+    return this.auditLogService.getAuditLogs(user, query);
+  }
 
   @Get('sessions')
   @ApiBearerAuth('access-token')
