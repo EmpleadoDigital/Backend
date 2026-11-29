@@ -113,4 +113,24 @@ export class AppConfigService {
   get publicTunnelUrl(): string | undefined {
     return this.configService.get('PUBLIC_TUNNEL_URL', { infer: true });
   }
+
+  get supabaseUrl(): string | undefined {
+    return this.configService.get('SUPABASE_URL', { infer: true });
+  }
+
+  get supabaseServiceRoleKey(): string | undefined {
+    return this.configService.get('SUPABASE_SERVICE_ROLE_KEY', { infer: true });
+  }
+
+  get storageDriver(): EnvConfig['STORAGE_DRIVER'] {
+    return this.configService.get('STORAGE_DRIVER', { infer: true });
+  }
+
+  get storageLocalDir(): string {
+    return this.configService.get('STORAGE_LOCAL_DIR', { infer: true });
+  }
+
+  get storageMaxFileSizeBytes(): number {
+    return this.configService.get('STORAGE_MAX_FILE_SIZE_BYTES', { infer: true });
+  }
 }

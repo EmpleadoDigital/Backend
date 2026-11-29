@@ -87,6 +87,15 @@ export const envSchema = z
     PAYPAL_WEBHOOK_ID: optionalNonEmptyString(1),
 
     PUBLIC_TUNNEL_URL: optionalUrl(),
+
+    SUPABASE_URL: optionalUrl(),
+    SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString(1),
+    STORAGE_DRIVER: z.preprocess(emptyToUndefined, z.enum(['local', 'supabase']).default('local')),
+    STORAGE_LOCAL_DIR: z.preprocess(emptyToUndefined, z.string().default('./uploads')),
+    STORAGE_MAX_FILE_SIZE_BYTES: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(1024).default(5 * 1024 * 1024),
+    ),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== 'production') {
