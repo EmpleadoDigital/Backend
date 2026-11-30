@@ -30,6 +30,7 @@ import {
   CreateCustomerDto,
   CustomerQueryDto,
   CustomerResponseDto,
+  CustomerTimelineResponseDto,
   PaginatedCustomersResponseDto,
   UpdateCustomerDto,
 } from '../dto/customers.dto.js';
@@ -53,6 +54,20 @@ export class CustomersController {
     @Query() query: CustomerQueryDto,
   ): Promise<PaginatedCustomersResponseDto> {
     return this.customersService.list(this.requireTenantId(user), query);
+  }
+
+  @Get(':id/timeline')
+  @Roles(UserRole.OWNER, UserRole.STAFF)
+  @ApiOperation({
+    summary:
+      'Obtiene el timeline unificado del cliente (citas, ventas, pagos y adeudo)',
+  })
+  @ApiOkResponse({ type: CustomerTimelineResponseDto })
+  getTimeline(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ): Promise<CustomerTimelineResponseDto> {
+    return this.customersService.getTimeline(this.requireTenantId(user), id);
   }
 
   @Get(':id')
