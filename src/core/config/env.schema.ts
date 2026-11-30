@@ -90,6 +90,14 @@ export const envSchema = z
 
     SUPABASE_URL: optionalUrl(),
     SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString(1),
+    SUPABASE_STORAGE_BUCKET: z.preprocess(
+      emptyToUndefined,
+      z.string().trim().min(1).default('private-assets'),
+    ),
+    SUPABASE_SIGNED_URL_TTL_SEC: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().min(60).max(31536000).default(604800),
+    ),
     STORAGE_DRIVER: z.preprocess(emptyToUndefined, z.enum(['local', 'supabase']).default('local')),
     STORAGE_LOCAL_DIR: z.preprocess(emptyToUndefined, z.string().default('./uploads')),
     STORAGE_MAX_FILE_SIZE_BYTES: z.preprocess(

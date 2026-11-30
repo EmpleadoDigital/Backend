@@ -122,6 +122,14 @@ export class AppConfigService {
     return this.configService.get('SUPABASE_SERVICE_ROLE_KEY', { infer: true });
   }
 
+  get supabaseStorageBucket(): string {
+    return this.configService.get('SUPABASE_STORAGE_BUCKET', { infer: true });
+  }
+
+  get supabaseSignedUrlTtlSec(): number {
+    return this.configService.get('SUPABASE_SIGNED_URL_TTL_SEC', { infer: true });
+  }
+
   get storageDriver(): EnvConfig['STORAGE_DRIVER'] {
     return this.configService.get('STORAGE_DRIVER', { infer: true });
   }

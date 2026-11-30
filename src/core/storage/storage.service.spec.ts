@@ -2,9 +2,34 @@ import 'multer';
 import { BadRequestException } from '@nestjs/common';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../config/app-config.service.js';
 import { StorageService } from './storage.service.js';
+
+const supabaseStorageMocks = vi.hoisted(() => ({
+  upload: vi.fn().mockResolvedValue({ data: { path: 'ok' }, error: null }),
+  createSignedUrl: vi.fn().mockResolvedValue({
+    data: {
+      signedUrl:
+        'https://mqarmsopzvfingoowngt.supabase.co/storage/v1/object/sign/private-assets/file.png?token=abc',
+    },
+    error: null,
+  }),
+  from: vi.fn(),
+}));
+
+supabaseStorageMocks.from.mockReturnValue({
+  upload: supabaseStorageMocks.upload,
+  createSignedUrl: supabaseStorageMocks.createSignedUrl,
+});
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: vi.fn().mockReturnValue({
+    storage: {
+      from: supabaseStorageMocks.from,
+    },
+  }),
+}));
 
 describe('StorageService', () => {
   const testUploadsDir = path.resolve('./test-uploads');
@@ -130,6 +155,43 @@ describe('StorageService', () => {
 
       const savedPath = path.join(testUploadsDir, result.path);
       expect(fs.existsSync(savedPath)).toBe(true);
+    });
+  });
+
+  describe('uploadImage (supabase private bucket driver)', () => {
+    it('uploads to private-assets bucket and returns signed URL', async () => {
+      const supabaseConfig = {
+        storageDriver: 'supabase',
+        supabaseUrl: 'https://mqarmsopzvfingoowngt.supabase.co',
+        supabaseServiceRoleKey: 'service-role-test',
+        supabaseStorageBucket: 'private-assets',
+        supabaseSignedUrlTtlSec: 604800,
+        storageLocalDir: testUploadsDir,
+        storageMaxFileSizeBytes: 2 * 1024 * 1024,
+      } as unknown as AppConfigService;
+
+      const supaService = new StorageService(supabaseConfig);
+      const file = {
+        buffer: validPngBuffer,
+        size: validPngBuffer.length,
+        mimetype: 'image/png',
+        originalname: 'product.png',
+      } as Express.Multer.File;
+
+      const result = await supaService.uploadImage(file, 'tenant-1', 'products');
+
+      expect(result.driver).toBe('supabase');
+      expect(supabaseStorageMocks.from).toHaveBeenCalledWith('private-assets');
+      expect(supabaseStorageMocks.upload).toHaveBeenCalledWith(
+        expect.stringMatching(/^tenant-1\/products\/[a-f0-9-]+\.png$/),
+        validPngBuffer,
+        expect.objectContaining({ contentType: 'image/png', upsert: true }),
+      );
+      expect(supabaseStorageMocks.createSignedUrl).toHaveBeenCalledWith(
+        result.path,
+        604800,
+      );
+      expect(result.url).toContain('/object/sign/private-assets/');
     });
   });
 });
