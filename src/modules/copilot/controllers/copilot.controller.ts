@@ -3,6 +3,8 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   UseGuards,
@@ -14,7 +16,8 @@ import { Roles } from '../../../core/decorators/roles.decorator.js';
 import type { AuthenticatedUser } from '../../auth/entities/authenticated-user.entity.js';
 import { CheckQuota, RequiresFeature } from '../../plans/decorators/index.js';
 import { PlanGuard } from '../../plans/guards/plan.guard.js';
-import { CopilotChatDto } from '../dto/copilot.dto.js';
+import { CopilotChatDto, ExecuteCopilotPlanDto } from '../dto/copilot.dto.js';
+import { CopilotExecutorService } from '../services/copilot-executor.service.js';
 import { CopilotOrchestratorService } from '../services/copilot-orchestrator.service.js';
 
 @ApiTags('Copilot')
@@ -24,7 +27,10 @@ import { CopilotOrchestratorService } from '../services/copilot-orchestrator.ser
 @RequiresFeature('copilot_basic')
 @Controller('copilot')
 export class CopilotController {
-  constructor(private readonly orchestrator: CopilotOrchestratorService) {}
+  constructor(
+    private readonly orchestrator: CopilotOrchestratorService,
+    private readonly executor: CopilotExecutorService,
+  ) {}
 
   private requireTenantId(user: AuthenticatedUser): string {
     if (!user.tenantId) {
@@ -65,6 +71,39 @@ export class CopilotController {
       this.requireTenantId(user),
       user.userId,
       dto,
+    );
+  }
+
+  @Post('plans/:id/execute')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Autorizar y ejecutar total o parcialmente un CopilotActionPlan en 1 clic',
+  })
+  executePlan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') planId: string,
+    @Body() dto: ExecuteCopilotPlanDto,
+  ) {
+    return this.executor.executePlan(
+      this.requireTenantId(user),
+      user.userId,
+      planId,
+      dto,
+    );
+  }
+
+  @Post('plans/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Rechazar un CopilotActionPlan pendiente' })
+  rejectPlan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') planId: string,
+  ) {
+    return this.executor.rejectPlan(
+      this.requireTenantId(user),
+      user.userId,
+      planId,
     );
   }
 }
