@@ -37,9 +37,9 @@ export class WhatsAppInboundProcessorService implements OnModuleInit {
           select: {
             id: true,
             name: true,
-            addressText: true,
-            latitude: true,
-            longitude: true,
+            address: true,
+            lat: true,
+            lng: true,
           },
         },
       },
@@ -133,9 +133,9 @@ export class WhatsAppInboundProcessorService implements OnModuleInit {
       customer: { fullName: string };
       tenant: {
         name: string;
-        addressText: string | null;
-        latitude: unknown;
-        longitude: unknown;
+        address: string | null;
+        lat: unknown;
+        lng: unknown;
       };
     },
   ): Promise<void> {
@@ -179,18 +179,18 @@ export class WhatsAppInboundProcessorService implements OnModuleInit {
     );
 
     if (
-      conversation.tenant.latitude !== null &&
-      conversation.tenant.latitude !== undefined &&
-      conversation.tenant.longitude !== null &&
-      conversation.tenant.longitude !== undefined
+      conversation.tenant.lat !== null &&
+      conversation.tenant.lat !== undefined &&
+      conversation.tenant.lng !== null &&
+      conversation.tenant.lng !== undefined
     ) {
       try {
         await this.metaCloudApi.sendLocation(event.tenantId, {
           to: event.customerPhoneE164,
-          latitude: Number(conversation.tenant.latitude),
-          longitude: Number(conversation.tenant.longitude),
+          latitude: Number(conversation.tenant.lat),
+          longitude: Number(conversation.tenant.lng),
           name: conversation.tenant.name,
-          address: conversation.tenant.addressText ?? undefined,
+          address: conversation.tenant.address ?? undefined,
         });
       } catch (error: unknown) {
         const msg =

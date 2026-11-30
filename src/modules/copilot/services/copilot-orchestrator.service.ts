@@ -52,9 +52,9 @@ export class CopilotOrchestratorService {
         select: {
           name: true,
           businessType: true,
-          addressText: true,
-          latitude: true,
-          longitude: true,
+          address: true,
+          lat: true,
+          lng: true,
         },
       }),
       this.plansService.getTenantUsage(tenantId),

@@ -62,9 +62,9 @@ export class CopilotExecutorService {
       where: { id: tenantId },
       select: {
         name: true,
-        addressText: true,
-        latitude: true,
-        longitude: true,
+        address: true,
+        lat: true,
+        lng: true,
       },
     });
 
@@ -117,17 +117,17 @@ export class CopilotExecutorService {
 
         if (
           includePin &&
-          tenant?.latitude !== null &&
-          tenant?.latitude !== undefined &&
-          tenant?.longitude !== null &&
-          tenant?.longitude !== undefined
+          tenant?.lat !== null &&
+          tenant?.lat !== undefined &&
+          tenant?.lng !== null &&
+          tenant?.lng !== undefined
         ) {
           await this.metaCloudApi.sendLocation(tenantId, {
             to: item.customerPhone,
-            latitude: Number(tenant.latitude),
-            longitude: Number(tenant.longitude),
+            latitude: Number(tenant.lat),
+            longitude: Number(tenant.lng),
             name: tenant.name,
-            address: tenant.addressText ?? undefined,
+            address: tenant.address ?? undefined,
           });
         }
 

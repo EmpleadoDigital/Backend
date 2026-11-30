@@ -234,10 +234,10 @@ export class CopilotToolsExecutor {
       where: { id: tenantId },
       select: {
         name: true,
-        addressText: true,
-        latitude: true,
-        longitude: true,
-        clabe: true,
+        address: true,
+        lat: true,
+        lng: true,
+        bankClabeEnc: true,
       },
     });
 
@@ -247,11 +247,10 @@ export class CopilotToolsExecutor {
 
     return {
       name: tenant.name,
-      addressText: tenant.addressText,
-      latitude: tenant.latitude ? Number(tenant.latitude) : null,
-      longitude: tenant.longitude ? Number(tenant.longitude) : null,
-      hasCoordinates:
-        tenant.latitude !== null && tenant.longitude !== null,
+      addressText: tenant.address,
+      latitude: tenant.lat ? Number(tenant.lat) : null,
+      longitude: tenant.lng ? Number(tenant.lng) : null,
+      hasCoordinates: tenant.lat !== null && tenant.lng !== null,
     };
   }
 }
