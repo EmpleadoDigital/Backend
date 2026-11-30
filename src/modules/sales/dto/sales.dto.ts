@@ -169,3 +169,88 @@ export class PaginatedSalesResponseDto {
     totalPages: number;
   };
 }
+
+export class SalesSummaryQueryDto {
+  @ApiProperty({ example: '2026-12-01T00:00:00Z' })
+  @IsDateString()
+  from: string;
+
+  @ApiProperty({ example: '2026-12-31T23:59:59Z' })
+  @IsDateString()
+  to: string;
+}
+
+export class SalesSummaryPaymentMethodDto {
+  @ApiProperty({ enum: PaymentMethod })
+  paymentMethod: PaymentMethod;
+
+  @ApiProperty()
+  count: number;
+
+  @ApiProperty()
+  total: number;
+}
+
+export class SalesSummaryTopProductDto {
+  @ApiProperty()
+  productId: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  sku: string | null;
+
+  @ApiProperty()
+  unitsSold: number;
+
+  @ApiProperty()
+  revenue: number;
+
+  @ApiProperty()
+  cost: number;
+
+  @ApiProperty()
+  profit: number;
+}
+
+export class SalesSummaryResponseDto {
+  @ApiProperty()
+  from: Date;
+
+  @ApiProperty()
+  to: Date;
+
+  @ApiProperty()
+  salesCount: number;
+
+  @ApiProperty()
+  grossRevenue: number;
+
+  @ApiProperty()
+  productsRevenue: number;
+
+  @ApiProperty()
+  servicesRevenue: number;
+
+  @ApiProperty()
+  discountTotal: number;
+
+  @ApiProperty()
+  netRevenue: number;
+
+  @ApiProperty()
+  totalCost: number;
+
+  @ApiProperty()
+  grossProfit: number;
+
+  @ApiProperty()
+  marginPercent: number;
+
+  @ApiProperty({ type: [SalesSummaryPaymentMethodDto] })
+  byPaymentMethod: SalesSummaryPaymentMethodDto[];
+
+  @ApiProperty({ type: [SalesSummaryTopProductDto] })
+  topProducts: SalesSummaryTopProductDto[];
+}

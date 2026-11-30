@@ -27,6 +27,8 @@ import {
   PaginatedSalesResponseDto,
   SaleQueryDto,
   SaleResponseDto,
+  SalesSummaryQueryDto,
+  SalesSummaryResponseDto,
 } from '../dto/sales.dto.js';
 import { SalesService } from '../services/sales.service.js';
 
@@ -48,6 +50,20 @@ export class SalesController {
     @Query() query: SaleQueryDto,
   ): Promise<PaginatedSalesResponseDto> {
     return this.salesService.list(this.requireTenantId(user), query);
+  }
+
+  @Get('summary')
+  @Roles(UserRole.OWNER)
+  @ApiOperation({
+    summary:
+      'Obtiene resumen de ventas e ingresos por periodo (productos, servicios, margen y top productos)',
+  })
+  @ApiOkResponse({ type: SalesSummaryResponseDto })
+  getSummary(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: SalesSummaryQueryDto,
+  ): Promise<SalesSummaryResponseDto> {
+    return this.salesService.getSummary(this.requireTenantId(user), query);
   }
 
   @Get(':id')

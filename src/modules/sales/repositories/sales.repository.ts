@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AppointmentStatus,
   DiscountScope,
   DiscountType,
   type PaymentMethod,
@@ -249,5 +250,79 @@ export class SalesRepository {
 
       return { sale, lowStockProducts };
     });
+  }
+
+  async getSummaryData(tenantId: string, from: Date, to: Date) {
+    const saleWhere: Prisma.SaleWhereInput = {
+      tenantId,
+      soldAt: { gte: from, lte: to },
+    };
+
+    const [
+      salesAggregate,
+      paymentGroups,
+      saleItems,
+      standaloneCompletedAppointments,
+    ] = await Promise.all([
+      this.prisma.sale.aggregate({
+        where: saleWhere,
+        _count: { id: true },
+        _sum: {
+          subtotal: true,
+          discountTotal: true,
+          total: true,
+        },
+      }),
+      this.prisma.sale.groupBy({
+        by: ['paymentMethod'],
+        where: saleWhere,
+        _count: { id: true },
+        _sum: { total: true },
+      }),
+      this.prisma.saleItem.findMany({
+        where: { sale: saleWhere },
+        select: {
+          productId: true,
+          quantity: true,
+          unitCost: true,
+          lineTotal: true,
+          product: {
+            select: { name: true, sku: true },
+          },
+        },
+      }),
+      this.prisma.appointment.aggregate({
+        where: {
+          tenantId,
+          status: AppointmentStatus.COMPLETED,
+          startAt: { gte: from, lte: to },
+          sales: { none: {} },
+        },
+        _sum: { priceTotal: true },
+      }),
+    ]);
+
+    return {
+      salesCount: salesAggregate._count.id,
+      salesSubtotal: Number(salesAggregate._sum.subtotal ?? 0),
+      salesDiscountTotal: Number(salesAggregate._sum.discountTotal ?? 0),
+      salesTotal: Number(salesAggregate._sum.total ?? 0),
+      standaloneServicesRevenue: Number(
+        standaloneCompletedAppointments._sum.priceTotal ?? 0,
+      ),
+      paymentGroups: paymentGroups.map((g) => ({
+        paymentMethod: g.paymentMethod,
+        count: g._count.id,
+        total: Number(g._sum.total ?? 0),
+      })),
+      saleItems: saleItems.map((item) => ({
+        productId: item.productId,
+        name: item.product.name,
+        sku: item.product.sku,
+        quantity: item.quantity,
+        unitCost: Number(item.unitCost),
+        lineTotal: Number(item.lineTotal),
+      })),
+    };
   }
 }

@@ -12,6 +12,9 @@ import type {
   PaginatedSalesResponseDto,
   SaleQueryDto,
   SaleResponseDto,
+  SalesSummaryQueryDto,
+  SalesSummaryResponseDto,
+  SalesSummaryTopProductDto,
 } from '../dto/sales.dto.js';
 import {
   SalesRepository,
@@ -54,6 +57,94 @@ export class SalesService {
       throw new NotFoundException('Venta no encontrada');
     }
     return this.mapSale(sale);
+  }
+
+  async getSummary(
+    tenantId: string,
+    query: SalesSummaryQueryDto,
+  ): Promise<SalesSummaryResponseDto> {
+    const from = new Date(query.from);
+    const to = new Date(query.to);
+
+    if (from > to) {
+      throw new BadRequestException(
+        'La fecha inicial (from) debe ser anterior o igual a la fecha final (to)',
+      );
+    }
+
+    const raw = await this.salesRepository.getSummaryData(tenantId, from, to);
+
+    let productsRevenue = 0;
+    let totalCost = 0;
+    const productStats = new Map<string, SalesSummaryTopProductDto>();
+
+    for (const item of raw.saleItems) {
+      const itemCost = item.unitCost * item.quantity;
+      productsRevenue += item.lineTotal;
+      totalCost += itemCost;
+
+      const existing = productStats.get(item.productId) ?? {
+        productId: item.productId,
+        name: item.name,
+        sku: item.sku,
+        unitsSold: 0,
+        revenue: 0,
+        cost: 0,
+        profit: 0,
+      };
+
+      existing.unitsSold += item.quantity;
+      existing.revenue = Number((existing.revenue + item.lineTotal).toFixed(2));
+      existing.cost = Number((existing.cost + itemCost).toFixed(2));
+      existing.profit = Number((existing.revenue - existing.cost).toFixed(2));
+      productStats.set(item.productId, existing);
+    }
+
+    const linkedServicesRevenue = Math.max(
+      0,
+      raw.salesSubtotal - productsRevenue,
+    );
+    const servicesRevenue = Number(
+      (linkedServicesRevenue + raw.standaloneServicesRevenue).toFixed(2),
+    );
+    const roundedProductsRevenue = Number(productsRevenue.toFixed(2));
+    const grossRevenue = Number(
+      (raw.salesSubtotal + raw.standaloneServicesRevenue).toFixed(2),
+    );
+    const discountTotal = Number(raw.salesDiscountTotal.toFixed(2));
+    const netRevenue = Number(
+      (raw.salesTotal + raw.standaloneServicesRevenue).toFixed(2),
+    );
+    const roundedCost = Number(totalCost.toFixed(2));
+    const grossProfit = Number((netRevenue - roundedCost).toFixed(2));
+    const marginPercent =
+      netRevenue > 0
+        ? Number(((grossProfit / netRevenue) * 100).toFixed(2))
+        : 0;
+
+    const topProducts = Array.from(productStats.values())
+      .sort((a, b) => b.revenue - a.revenue || b.unitsSold - a.unitsSold)
+      .slice(0, 10);
+
+    return {
+      from,
+      to,
+      salesCount: raw.salesCount,
+      grossRevenue,
+      productsRevenue: roundedProductsRevenue,
+      servicesRevenue,
+      discountTotal,
+      netRevenue,
+      totalCost: roundedCost,
+      grossProfit,
+      marginPercent,
+      byPaymentMethod: raw.paymentGroups.map((g) => ({
+        paymentMethod: g.paymentMethod,
+        count: g.count,
+        total: Number(g.total.toFixed(2)),
+      })),
+      topProducts,
+    };
   }
 
   async create(
