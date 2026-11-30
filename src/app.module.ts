@@ -11,6 +11,7 @@ import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.
 import { HealthModule } from './modules/health/health.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { PlansModule } from './modules/plans/plans.module.js';
+import { ProductsModule } from './modules/products/products.module.js';
 import { ResourcesModule } from './modules/resources/resources.module.js';
 import { SchedulerModule } from './modules/scheduler/scheduler.module.js';
 import { ServicesModule } from './modules/services/services.module.js';
@@ -30,6 +31,7 @@ import { TenantModule } from './modules/tenant/tenant.module.js';
     HealthModule,
     OnboardingModule,
     PlansModule,
+    ProductsModule,
     ResourcesModule,
     SchedulerModule,
     ServicesModule,
