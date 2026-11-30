@@ -6,6 +6,7 @@ import {
   MessageDirection,
   type MessageLog,
   MessageType,
+  type Prisma,
   type WhatsAppChannel,
 } from '@prisma/client';
 import { PrismaService } from '../../../core/prisma/prisma.service.js';
@@ -25,6 +26,70 @@ export class WhatsAppRepository {
   ): Promise<WhatsAppChannel | null> {
     return this.prisma.whatsAppChannel.findFirst({
       where: { tenantId, isActive: true },
+    });
+  }
+
+  async findChannelByPhoneNumberId(
+    phoneNumberId: string,
+  ): Promise<WhatsAppChannel | null> {
+    return this.prisma.whatsAppChannel.findFirst({
+      where: { phoneNumberId },
+    });
+  }
+
+  async upsertChannel(params: {
+    tenantId: string;
+    phoneNumberId: string;
+    wabaId: string;
+    displayPhone: string;
+    encryptedAccessToken: string;
+    isActive: boolean;
+  }): Promise<WhatsAppChannel> {
+    const existing = await this.findChannelByTenant(params.tenantId);
+    if (existing) {
+      return this.prisma.whatsAppChannel.update({
+        where: { id: existing.id },
+        data: {
+          phoneNumberId: params.phoneNumberId,
+          wabaId: params.wabaId,
+          displayPhone: params.displayPhone,
+          encryptedAccessToken: params.encryptedAccessToken,
+          isActive: params.isActive,
+        },
+      });
+    }
+
+    return this.prisma.whatsAppChannel.create({
+      data: {
+        tenantId: params.tenantId,
+        phoneNumberId: params.phoneNumberId,
+        wabaId: params.wabaId,
+        displayPhone: params.displayPhone,
+        encryptedAccessToken: params.encryptedAccessToken,
+        isActive: params.isActive,
+      },
+    });
+  }
+
+  async updateSyncedTemplates(
+    tenantId: string,
+    templatesSyncedJson: Prisma.InputJsonValue,
+  ): Promise<WhatsAppChannel> {
+    await this.prisma.whatsAppChannel.updateMany({
+      where: { tenantId },
+      data: { templatesSyncedJson },
+    });
+    const updated = await this.findChannelByTenant(tenantId);
+    if (!updated) {
+      throw new Error('Canal WhatsApp no encontrado tras actualizar plantillas');
+    }
+    return updated;
+  }
+
+  async markWebhookVerified(phoneNumberId: string): Promise<void> {
+    await this.prisma.whatsAppChannel.updateMany({
+      where: { phoneNumberId, webhookVerified: false },
+      data: { webhookVerified: true },
     });
   }
 
