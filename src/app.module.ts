@@ -6,6 +6,7 @@ import { StorageModule } from './core/storage/storage.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CopilotModule } from './modules/copilot/copilot.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DiscountRulesModule } from './modules/discount-rules/discount-rules.module.js';
 import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module.js';
@@ -29,6 +30,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
     AppointmentsModule,
     AuthModule,
     AuditLogModule,
+    CopilotModule,
     CustomersModule,
     DiscountRulesModule,
     GoogleCalendarModule,
