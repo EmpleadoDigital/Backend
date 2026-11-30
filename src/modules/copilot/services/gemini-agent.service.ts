@@ -55,23 +55,12 @@ export class GeminiAgentService {
     let finalText = '';
 
     for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
-      const response = await this.callWithTimeout(
-        ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction: options.systemInstruction,
-            ...(options.toolDeclarations && options.toolDeclarations.length > 0
-              ? {
-                  tools: [{ functionDeclarations: options.toolDeclarations }],
-                }
-              : {}),
-            ...(options.responseMimeType
-              ? { responseMimeType: options.responseMimeType }
-              : {}),
-          },
-        }),
-      );
+      const response = await this.generateWithRetryAndFallback(ai, model, {
+        contents,
+        systemInstruction: options.systemInstruction,
+        toolDeclarations: options.toolDeclarations,
+        responseMimeType: options.responseMimeType,
+      });
 
       inputTokens += response.usageMetadata?.promptTokenCount ?? 0;
       outputTokens += response.usageMetadata?.candidatesTokenCount ?? 0;
@@ -227,6 +216,69 @@ export class GeminiAgentService {
         suggestedReply: null,
       };
     }
+  }
+
+  private async generateWithRetryAndFallback(
+    ai: GoogleGenAI,
+    primaryModel: string,
+    params: {
+      contents: Content[];
+      systemInstruction: string;
+      toolDeclarations?: GeminiAgentRunOptions['toolDeclarations'];
+      responseMimeType?: string;
+    },
+  ) {
+    const modelsToTry =
+      primaryModel === 'gemini-2.5-flash'
+        ? [primaryModel, primaryModel]
+        : [primaryModel, primaryModel, 'gemini-2.5-flash'];
+
+    let lastError: unknown;
+    for (let idx = 0; idx < modelsToTry.length; idx++) {
+      const candidateModel = modelsToTry[idx];
+      try {
+        return await this.callWithTimeout(
+          ai.models.generateContent({
+            model: candidateModel,
+            contents: params.contents,
+            config: {
+              systemInstruction: params.systemInstruction,
+              ...(params.toolDeclarations && params.toolDeclarations.length > 0
+                ? {
+                    tools: [{ functionDeclarations: params.toolDeclarations }],
+                  }
+                : {}),
+              ...(params.responseMimeType
+                ? { responseMimeType: params.responseMimeType }
+                : {}),
+            },
+          }),
+        );
+      } catch (error: unknown) {
+        lastError = error;
+        const msg = error instanceof Error ? error.message : String(error);
+        const isTransient503 =
+          msg.includes('503') ||
+          msg.includes('UNAVAILABLE') ||
+          msg.toLowerCase().includes('high demand');
+
+        if (!isTransient503 || idx === modelsToTry.length - 1) {
+          if (isTransient503) {
+            throw new ServiceUnavailableException(
+              'Google Gemini esta experimentando alta demanda temporalmente (503). Intenta de nuevo en unos segundos.',
+            );
+          }
+          throw error;
+        }
+
+        this.logger.warn(
+          `Gemini ${candidateModel} devolvio 503; reintentando (${idx + 1}/${modelsToTry.length - 1})...`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+      }
+    }
+
+    throw lastError;
   }
 
   private async callWithTimeout<T>(promise: Promise<T>): Promise<T> {
