@@ -87,6 +87,7 @@ export class AppointmentsRepository {
     resourceId: string,
   ): Promise<{
     id: string;
+    name: string;
     userId: string | null;
     isActive: boolean;
     workingHoursJson: Prisma.JsonValue;
@@ -95,10 +96,73 @@ export class AppointmentsRepository {
       where: { id: resourceId, tenantId },
       select: {
         id: true,
+        name: true,
         userId: true,
         isActive: true,
         workingHoursJson: true,
       },
+    });
+  }
+
+  async findActiveResources(
+    tenantId: string,
+    options?: { resourceId?: string; userId?: string },
+  ): Promise<
+    Array<{
+      id: string;
+      name: string;
+      userId: string | null;
+      workingHoursJson: Prisma.JsonValue;
+    }>
+  > {
+    return this.prisma.resource.findMany({
+      where: {
+        tenantId,
+        isActive: true,
+        ...(options?.resourceId ? { id: options.resourceId } : {}),
+        ...(options?.userId ? { userId: options.userId } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        userId: true,
+        workingHoursJson: true,
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async findActiveAppointmentsForResourcesInWindow(
+    tenantId: string,
+    resourceIds: string[],
+    from: Date,
+    to: Date,
+  ): Promise<
+    Array<{
+      id: string;
+      resourceId: string;
+      startAt: Date;
+      endAt: Date;
+    }>
+  > {
+    if (resourceIds.length === 0) {
+      return [];
+    }
+    return this.prisma.appointment.findMany({
+      where: {
+        tenantId,
+        resourceId: { in: resourceIds },
+        status: { not: AppointmentStatus.CANCELLED },
+        startAt: { lt: to },
+        endAt: { gt: from },
+      },
+      select: {
+        id: true,
+        resourceId: true,
+        startAt: true,
+        endAt: true,
+      },
+      orderBy: { startAt: 'asc' },
     });
   }
 

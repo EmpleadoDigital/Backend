@@ -29,10 +29,13 @@ import {
   AppointmentQueryDto,
   AppointmentResponseDto,
   CreateAppointmentDto,
+  FreeSlotsQueryDto,
+  FreeSlotsResponseDto,
   PaginatedAppointmentsResponseDto,
   UpdateAppointmentDto,
   UpdateAppointmentStatusDto,
 } from '../dto/appointments.dto.js';
+import { AppointmentsSlotService } from '../services/appointments-slot.service.js';
 import { AppointmentsService } from '../services/appointments.service.js';
 
 @ApiTags('Appointments')
@@ -40,7 +43,10 @@ import { AppointmentsService } from '../services/appointments.service.js';
 @UseGuards(TenantGuard, RolesGuard, PlanGuard)
 @Controller('appointments')
 export class AppointmentsController {
-  constructor(private readonly appointmentsService: AppointmentsService) {}
+  constructor(
+    private readonly appointmentsService: AppointmentsService,
+    private readonly appointmentsSlotService: AppointmentsSlotService,
+  ) {}
 
   @Get()
   @Roles(UserRole.OWNER, UserRole.STAFF)
@@ -56,6 +62,24 @@ export class AppointmentsController {
       user,
       this.requireTenantId(user),
       query,
+    );
+  }
+
+  @Get('free-slots')
+  @Roles(UserRole.OWNER, UserRole.STAFF)
+  @ApiOperation({
+    summary:
+      'Calcula espacios libres por fecha, servicio y recurso (BD + Google Calendar)',
+  })
+  @ApiOkResponse({ type: FreeSlotsResponseDto })
+  findFreeSlots(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: FreeSlotsQueryDto,
+  ): Promise<FreeSlotsResponseDto> {
+    return this.appointmentsSlotService.findFreeSlots(
+      this.requireTenantId(user),
+      query,
+      user,
     );
   }
 
