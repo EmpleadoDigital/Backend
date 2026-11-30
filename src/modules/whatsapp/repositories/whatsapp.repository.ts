@@ -145,6 +145,39 @@ export class WhatsAppRepository {
     });
   }
 
+  async touchConversationInbound(
+    tenantId: string,
+    conversationId: string,
+    receivedAt: Date,
+  ): Promise<void> {
+    await this.prisma.conversation.updateMany({
+      where: { id: conversationId, tenantId },
+      data: {
+        lastMessageAt: receivedAt,
+        lastInboundAt: receivedAt,
+        unreadCount: { increment: 1 },
+      },
+    });
+  }
+
+  async findMessageByMetaId(metaMessageId: string): Promise<MessageLog | null> {
+    return this.prisma.messageLog.findFirst({
+      where: { metaMessageId },
+    });
+  }
+
+  async updateMessageDeliveryStatusByMetaId(
+    tenantId: string,
+    metaMessageId: string,
+    deliveryStatus: MessageDeliveryStatus,
+  ): Promise<number> {
+    const res = await this.prisma.messageLog.updateMany({
+      where: { tenantId, metaMessageId },
+      data: { deliveryStatus },
+    });
+    return res.count;
+  }
+
   async createMessageLog(data: {
     tenantId: string;
     conversationId: string;
