@@ -47,6 +47,15 @@ describe('SalesService', () => {
           },
         ],
       }),
+      getSummaryData: vi.fn().mockResolvedValue({
+        salesCount: 0,
+        salesSubtotal: 0,
+        salesDiscountTotal: 0,
+        salesTotal: 0,
+        standaloneServicesRevenue: 0,
+        paymentGroups: [],
+        saleItems: [],
+      }),
     };
 
     const discountRulesService = {
@@ -132,5 +141,67 @@ describe('SalesService', () => {
         items: [{ productId: 'prod-1', quantity: 50 }],
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('calcula resumen de ingresos, costos, utilidad y top productos sin NaN en periodos vacios', async () => {
+    const { service, salesRepository } = createService();
+
+    const emptySummary = await service.getSummary('tenant-1', {
+      from: '2026-12-01T00:00:00Z',
+      to: '2026-12-31T23:59:59Z',
+    });
+    expect(emptySummary).toMatchObject({
+      salesCount: 0,
+      grossRevenue: 0,
+      productsRevenue: 0,
+      servicesRevenue: 0,
+      discountTotal: 0,
+      netRevenue: 0,
+      totalCost: 0,
+      grossProfit: 0,
+      marginPercent: 0,
+      byPaymentMethod: [],
+      topProducts: [],
+    });
+
+    salesRepository.getSummaryData.mockResolvedValue({
+      salesCount: 2,
+      salesSubtotal: 750,
+      salesDiscountTotal: 50,
+      salesTotal: 700,
+      standaloneServicesRevenue: 300,
+      paymentGroups: [
+        { paymentMethod: PaymentMethod.CASH, count: 1, total: 450 },
+        { paymentMethod: PaymentMethod.TRANSFER, count: 1, total: 250 },
+      ],
+      saleItems: [
+        {
+          productId: 'prod-1',
+          name: 'Pomada Mate',
+          sku: 'POM-001',
+          quantity: 2,
+          unitCost: 100,
+          lineTotal: 500,
+        },
+      ],
+    });
+
+    const summary = await service.getSummary('tenant-1', {
+      from: '2026-12-01T00:00:00Z',
+      to: '2026-12-31T23:59:59Z',
+    });
+
+    expect(summary.productsRevenue).toBe(500);
+    expect(summary.servicesRevenue).toBe(550); // 250 vinculados + 300 citas sueltas
+    expect(summary.netRevenue).toBe(1000);
+    expect(summary.totalCost).toBe(200);
+    expect(summary.grossProfit).toBe(800);
+    expect(summary.marginPercent).toBe(80);
+    expect(summary.byPaymentMethod).toHaveLength(2);
+    expect(summary.topProducts[0]).toMatchObject({
+      productId: 'prod-1',
+      unitsSold: 2,
+      profit: 300,
+    });
   });
 });
