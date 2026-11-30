@@ -173,6 +173,7 @@ npm run start:dev
 ## 5. Arquitectura modular implementada
 
 ```text
+postman/                # Suite automatizada end-to-end (302 solicitudes / Newman + cleanup)
 prisma/
   migrations/           # Migraciones SQL versionadas
   schema.prisma         # 24 modelos multi-tenant y 18 enums
@@ -204,6 +205,7 @@ src/
     scheduler/          # Cron local @nestjs/schedule (recordatorios 24h y Google Watch)
     services/           # Catalogo de servicios (duracion, buffer, precio, anticipo)
     tenant/             # Perfil del negocio, Google Maps Places/Geocoding, CLABE cifrada y logo
+    whatsapp/           # Cliente Meta Cloud API, canal cifrado, plantillas y webhook HMAC
 ```
 
 ---
@@ -220,4 +222,15 @@ npm run prisma:generate # Regenerar Prisma Client tras cambios en schema.prisma
 npm run prisma:migrate  # Crear o aplicar migraciones Prisma
 npm run prisma:seed     # Poblar planes y tenants de demostracion
 npm run prisma:studio   # Interfaz visual de Prisma Studio
+npm run postman:cleanup # Limpiar tenants/archivos temporales PM-Test creados por Postman
+npm run postman:build   # Regenerar coleccion y entorno en postman/
 ```
+
+### Pruebas automatizadas en Postman / Newman
+
+La guia completa esta en [postman/README.md](./postman/README.md). Flujo rapido:
+
+1. Importa en Postman [EmpleadoDigital.postman_collection.json](./postman/EmpleadoDigital.postman_collection.json) y [EmpleadoDigital.local.postman_environment.json](./postman/EmpleadoDigital.local.postman_environment.json) y selecciona el entorno **Empleado Digital - Local**.
+2. Configura **Settings -> General -> Working directory** apuntando a `empleado-digital-backend/postman` (necesario para adjuntar automaticamente `assets/test-logo.png` y `assets/not-an-image.txt`).
+3. Ejecuta **Run collection** manteniendo el orden de carpetas (`00` a `99`) o correlo por CLI con `npx newman run postman/EmpleadoDigital.postman_collection.json -e postman/EmpleadoDigital.local.postman_environment.json --working-dir postman --delay-request 650 --env-var "delayMs=0"`.
+4. Al terminar, ejecuta `npm run postman:cleanup` para borrar los negocios temporales `PM-Test*`.
