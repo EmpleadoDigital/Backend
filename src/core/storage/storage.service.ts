@@ -109,7 +109,9 @@ export class StorageService {
     uniqueName: string,
   ): Promise<UploadedFileResult> {
     try {
-      const bucket = 'public-assets';
+      const bucket = this.appConfig.supabaseStorageBucket || 'private-assets';
+      const ttlSeconds = this.appConfig.supabaseSignedUrlTtlSec || 604800;
+
       const { error } = await this.supabaseClient!.storage
         .from(bucket)
         .upload(storagePath, file.buffer, {
@@ -119,16 +121,23 @@ export class StorageService {
 
       if (error) {
         this.logger.error(`Supabase Storage upload error: ${error.message}`);
-        // Fallback to local storage if supabase storage fails
         return this.uploadToLocal(file, storagePath, uniqueName);
       }
 
-      const { data: publicData } = this.supabaseClient!.storage
-        .from(bucket)
-        .getPublicUrl(storagePath);
+      const { data: signedData, error: signError } =
+        await this.supabaseClient!.storage
+          .from(bucket)
+          .createSignedUrl(storagePath, ttlSeconds);
+
+      if (signError || !signedData?.signedUrl) {
+        this.logger.error(
+          `Supabase Storage signed URL error: ${signError?.message ?? 'missing signedUrl'}`,
+        );
+        return this.uploadToLocal(file, storagePath, uniqueName);
+      }
 
       return {
-        url: publicData.publicUrl,
+        url: signedData.signedUrl,
         path: storagePath,
         filename: uniqueName,
         mimeType: file.mimetype,
@@ -141,6 +150,37 @@ export class StorageService {
       );
       return this.uploadToLocal(file, storagePath, uniqueName);
     }
+  }
+
+  async createSignedUrl(
+    storagePath: string,
+    expiresInSec?: number,
+  ): Promise<{ url: string; expiresInSec: number }> {
+    const ttl = expiresInSec ?? this.appConfig.supabaseSignedUrlTtlSec ?? 604800;
+
+    if (!this.supabaseClient) {
+      const normalized = storagePath.replace(/^\/+/, '').replace(/\\/g, '/');
+      return {
+        url: `/uploads/${normalized}`,
+        expiresInSec: ttl,
+      };
+    }
+
+    const bucket = this.appConfig.supabaseStorageBucket || 'private-assets';
+    const { data, error } = await this.supabaseClient.storage
+      .from(bucket)
+      .createSignedUrl(storagePath, ttl);
+
+    if (error || !data?.signedUrl) {
+      throw new InternalServerErrorException(
+        `No se pudo generar URL firmada en Supabase Storage: ${error?.message ?? 'unknown'}`,
+      );
+    }
+
+    return {
+      url: data.signedUrl,
+      expiresInSec: ttl,
+    };
   }
 
   private async uploadToLocal(

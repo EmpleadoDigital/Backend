@@ -3,9 +3,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -16,7 +18,9 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -58,6 +62,38 @@ export class StorageController {
 
     const tenantId = user.tenantId ?? 'system';
     return this.storageService.uploadImage(file, tenantId, folder || 'media');
+  }
+
+  @Get('signed-url')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary:
+      'Genera una URL firmada temporal para acceder a un archivo en bucket privado del tenant',
+  })
+  @ApiQuery({ name: 'path', required: true, example: 'tenant-id/logos/archivo.png' })
+  @ApiOkResponse({ description: 'URL firmada generada para el archivo del tenant' })
+  async getSignedUrl(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('path') filePath?: string,
+  ): Promise<{ url: string; path: string; expiresInSec: number }> {
+    const normalizedPath = filePath?.trim().replace(/^\/+/, '');
+    if (!normalizedPath) {
+      throw new BadRequestException('El parametro "path" es obligatorio');
+    }
+
+    const expectedPrefix = `${user.tenantId ?? 'system'}/`;
+    if (!normalizedPath.startsWith(expectedPrefix)) {
+      throw new ForbiddenException(
+        'No tienes permiso para firmar rutas fuera de tu negocio',
+      );
+    }
+
+    const result = await this.storageService.createSignedUrl(normalizedPath);
+    return {
+      url: result.url,
+      path: normalizedPath,
+      expiresInSec: result.expiresInSec,
+    };
   }
 
   @Public()
