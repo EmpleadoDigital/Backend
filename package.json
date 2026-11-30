@@ -23,7 +23,9 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "postman:build": "node postman/build-collection.mjs",
+    "postman:cleanup": "node postman/cleanup.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

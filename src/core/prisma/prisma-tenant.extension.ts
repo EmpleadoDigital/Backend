@@ -101,6 +101,34 @@ export function applyTenantIsolationToArgs(
   return safeArgs;
 }
 
+const RETRYABLE_READ_OPS = new Set([
+  'findUnique',
+  'findUniqueOrThrow',
+  'findFirst',
+  'findFirstOrThrow',
+  'findMany',
+  'count',
+  'aggregate',
+  'groupBy',
+]);
+
+function isTransientConnectionError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const code = (error as { code?: string }).code;
+  if (code === 'P1017' || code === 'P1001' || code === 'P2024') {
+    return true;
+  }
+  const message =
+    error instanceof Error ? error.message : String((error as { message?: string }).message ?? '');
+  return (
+    message.includes('Server has closed the connection') ||
+    message.includes("Can't reach database server") ||
+    message.includes('Timed out fetching a new connection from the connection pool')
+  );
+}
+
 export function createTenantExtension(tenantContext?: TenantContextService) {
   return Prisma.defineExtension((client) => {
     return client.$extends({
@@ -109,16 +137,24 @@ export function createTenantExtension(tenantContext?: TenantContextService) {
         $allModels: {
           async $allOperations({ model, operation, args, query }) {
             const tenantId = tenantContext?.getTenantId();
-            if (!tenantId || !isTenantModel(model)) {
-              return query(args);
+            const finalArgs =
+              tenantId && isTenantModel(model)
+                ? applyTenantIsolationToArgs(operation, args, tenantId)
+                : args;
+
+            if (!RETRYABLE_READ_OPS.has(operation)) {
+              return query(finalArgs);
             }
 
-            const isolatedArgs = applyTenantIsolationToArgs(
-              operation,
-              args,
-              tenantId,
-            );
-            return query(isolatedArgs);
+            try {
+              return await query(finalArgs);
+            } catch (error) {
+              if (!isTransientConnectionError(error)) {
+                throw error;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 150));
+              return query(finalArgs);
+            }
           },
         },
       },

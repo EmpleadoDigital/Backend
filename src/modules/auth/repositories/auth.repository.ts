@@ -131,40 +131,39 @@ export class AuthRepository {
         },
       });
 
-      const [user] = await Promise.all([
-        tx.user.create({
-          data: {
-            id: params.userId,
-            tenantId: tenant.id,
-            email: params.email,
-            passwordHash: params.passwordHash,
-            fullName: params.fullName,
-            phone: params.phone ?? null,
-            role: UserRole.OWNER,
-            twoFactorEnabled: false,
-            isActive: true,
-            refreshTokens: {
-              create: {
-                tokenHash: params.refreshTokenHash,
-                familyId: params.refreshTokenFamilyId,
-                userAgent: params.userAgent ?? null,
-                ipAddress: params.ipAddress ?? null,
-                expiresAt: params.refreshTokenExpiresAt,
-              },
+      const user = await tx.user.create({
+        data: {
+          id: params.userId,
+          tenantId: tenant.id,
+          email: params.email,
+          passwordHash: params.passwordHash,
+          fullName: params.fullName,
+          phone: params.phone ?? null,
+          role: UserRole.OWNER,
+          twoFactorEnabled: false,
+          isActive: true,
+          refreshTokens: {
+            create: {
+              tokenHash: params.refreshTokenHash,
+              familyId: params.refreshTokenFamilyId,
+              userAgent: params.userAgent ?? null,
+              ipAddress: params.ipAddress ?? null,
+              expiresAt: params.refreshTokenExpiresAt,
             },
           },
-          include: USER_WITH_TENANT_INCLUDE,
-        }),
-        tx.securityAuditLog.create({
-          data: {
-            tenantId: tenant.id,
-            userId: params.userId,
-            eventType: SecurityEventType.LOGIN_SUCCESS,
-            ipAddress: params.ipAddress ?? null,
-            metadataJson: { source: 'register' },
-          },
-        }),
-      ]);
+        },
+        include: USER_WITH_TENANT_INCLUDE,
+      });
+
+      await tx.securityAuditLog.create({
+        data: {
+          tenantId: tenant.id,
+          userId: params.userId,
+          eventType: SecurityEventType.LOGIN_SUCCESS,
+          ipAddress: params.ipAddress ?? null,
+          metadataJson: { source: 'register' },
+        },
+      });
 
       return user;
     });

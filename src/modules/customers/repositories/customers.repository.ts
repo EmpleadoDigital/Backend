@@ -90,31 +90,31 @@ export class CustomersRepository {
       return null;
     }
 
-    const [appointments, sales, payments] = await Promise.all([
-      this.prisma.appointment.findMany({
-        where: { tenantId, customerId },
-        include: {
-          service: { select: { id: true, name: true } },
-          resource: { select: { id: true, name: true } },
-        },
-        orderBy: { startAt: 'desc' },
-      }),
-      this.prisma.sale.findMany({
-        where: { tenantId, customerId },
-        include: {
-          items: {
-            include: {
-              product: { select: { id: true, name: true } },
-            },
+    const appointments = await this.prisma.appointment.findMany({
+      where: { tenantId, customerId },
+      include: {
+        service: { select: { id: true, name: true } },
+        resource: { select: { id: true, name: true } },
+      },
+      orderBy: { startAt: 'desc' },
+    });
+
+    const sales = await this.prisma.sale.findMany({
+      where: { tenantId, customerId },
+      include: {
+        items: {
+          include: {
+            product: { select: { id: true, name: true } },
           },
         },
-        orderBy: { soldAt: 'desc' },
-      }),
-      this.prisma.paymentRecord.findMany({
-        where: { tenantId, customerId },
-        orderBy: { createdAt: 'desc' },
-      }),
-    ]);
+      },
+      orderBy: { soldAt: 'desc' },
+    });
+
+    const payments = await this.prisma.paymentRecord.findMany({
+      where: { tenantId, customerId },
+      orderBy: { createdAt: 'desc' },
+    });
 
     return { customer, appointments, sales, payments };
   }

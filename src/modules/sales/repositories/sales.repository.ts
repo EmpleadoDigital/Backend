@@ -258,40 +258,38 @@ export class SalesRepository {
       soldAt: { gte: from, lte: to },
     };
 
-    const [
-      salesAggregate,
-      paymentGroups,
-      saleItems,
-      standaloneCompletedAppointments,
-    ] = await Promise.all([
-      this.prisma.sale.aggregate({
-        where: saleWhere,
-        _count: { id: true },
-        _sum: {
-          subtotal: true,
-          discountTotal: true,
-          total: true,
+    const salesAggregate = await this.prisma.sale.aggregate({
+      where: saleWhere,
+      _count: { id: true },
+      _sum: {
+        subtotal: true,
+        discountTotal: true,
+        total: true,
+      },
+    });
+
+    const paymentGroups = await this.prisma.sale.groupBy({
+      by: ['paymentMethod'],
+      where: saleWhere,
+      _count: { id: true },
+      _sum: { total: true },
+    });
+
+    const saleItems = await this.prisma.saleItem.findMany({
+      where: { sale: saleWhere },
+      select: {
+        productId: true,
+        quantity: true,
+        unitCost: true,
+        lineTotal: true,
+        product: {
+          select: { name: true, sku: true },
         },
-      }),
-      this.prisma.sale.groupBy({
-        by: ['paymentMethod'],
-        where: saleWhere,
-        _count: { id: true },
-        _sum: { total: true },
-      }),
-      this.prisma.saleItem.findMany({
-        where: { sale: saleWhere },
-        select: {
-          productId: true,
-          quantity: true,
-          unitCost: true,
-          lineTotal: true,
-          product: {
-            select: { name: true, sku: true },
-          },
-        },
-      }),
-      this.prisma.appointment.aggregate({
+      },
+    });
+
+    const standaloneCompletedAppointments =
+      await this.prisma.appointment.aggregate({
         where: {
           tenantId,
           status: AppointmentStatus.COMPLETED,
@@ -299,8 +297,7 @@ export class SalesRepository {
           sales: { none: {} },
         },
         _sum: { priceTotal: true },
-      }),
-    ]);
+      });
 
     return {
       salesCount: salesAggregate._count.id,
