@@ -41,3 +41,68 @@ export interface MetaSendApiResponse {
   contacts?: Array<{ input?: string; wa_id?: string }>;
   messages?: Array<{ id?: string; message_status?: string }>;
 }
+
+export interface MetaWebhookStatus {
+  id?: string;
+  status?: string;
+  timestamp?: string;
+  recipient_id?: string;
+}
+
+export interface MetaWebhookMessage {
+  id?: string;
+  from?: string;
+  timestamp?: string;
+  type?: string;
+  text?: { body?: string };
+  interactive?: {
+    type?: string;
+    button_reply?: { id?: string; title?: string };
+    list_reply?: { id?: string; title?: string };
+  };
+  button?: { payload?: string; text?: string };
+  location?: {
+    latitude?: number;
+    longitude?: number;
+    name?: string;
+    address?: string;
+  };
+}
+
+export interface MetaWebhookChangeValue {
+  messaging_product?: string;
+  metadata?: {
+    display_phone_number?: string;
+    phone_number_id?: string;
+  };
+  contacts?: Array<{
+    wa_id?: string;
+    profile?: { name?: string };
+  }>;
+  messages?: MetaWebhookMessage[];
+  statuses?: MetaWebhookStatus[];
+}
+
+export interface MetaWebhookPayload {
+  object?: string;
+  entry?: Array<{
+    id?: string;
+    changes?: Array<{
+      field?: string;
+      value?: MetaWebhookChangeValue;
+    }>;
+  }>;
+}
+
+export interface InboundWhatsAppEvent {
+  tenantId: string;
+  conversationId: string;
+  customerId: string;
+  customerPhoneE164: string;
+  messageLogId: string;
+  metaMessageId: string;
+  rawType: string;
+  body: string;
+  interactiveButtonId: string | null;
+  receivedAt: Date;
+}
