@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 import { CoreModule } from './core/core.module.js';
 import { RealtimeModule } from './core/realtime/realtime.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
@@ -10,6 +11,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { PlansModule } from './modules/plans/plans.module.js';
 import { ResourcesModule } from './modules/resources/resources.module.js';
+import { SchedulerModule } from './modules/scheduler/scheduler.module.js';
 import { ServicesModule } from './modules/services/services.module.js';
 import { TenantModule } from './modules/tenant/tenant.module.js';
 
@@ -18,6 +20,7 @@ import { TenantModule } from './modules/tenant/tenant.module.js';
     CoreModule,
     RealtimeModule,
     StorageModule,
+    ScheduleModule.forRoot(),
     AppointmentsModule,
     AuthModule,
     AuditLogModule,
@@ -26,6 +29,7 @@ import { TenantModule } from './modules/tenant/tenant.module.js';
     OnboardingModule,
     PlansModule,
     ResourcesModule,
+    SchedulerModule,
     ServicesModule,
     TenantModule,
   ],
