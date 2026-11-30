@@ -12,6 +12,7 @@ import { DiscountRulesModule } from './modules/discount-rules/discount-rules.mod
 import { GoogleCalendarModule } from './modules/google-calendar/google-calendar.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 import { PlansModule } from './modules/plans/plans.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 import { ResourcesModule } from './modules/resources/resources.module.js';
@@ -36,6 +37,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
     GoogleCalendarModule,
     HealthModule,
     OnboardingModule,
+    PaymentsModule,
     PlansModule,
     ProductsModule,
     ResourcesModule,
