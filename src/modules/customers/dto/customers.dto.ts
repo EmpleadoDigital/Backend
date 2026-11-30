@@ -158,3 +158,57 @@ export class PaginatedCustomersResponseDto {
   @ApiProperty()
   limit: number;
 }
+
+export class CustomerTimelineSummaryDto {
+  @ApiProperty({ example: 1450 })
+  totalSpent: number;
+
+  @ApiProperty({ example: 250 })
+  pendingBalance: number;
+
+  @ApiProperty()
+  totalAppointments: number;
+
+  @ApiProperty()
+  completedAppointments: number;
+
+  @ApiProperty()
+  noShows: number;
+
+  @ApiProperty({ example: 90 })
+  attendanceRate: number;
+}
+
+export class CustomerTimelineEventDto {
+  @ApiProperty({ enum: ['APPOINTMENT', 'SALE', 'PAYMENT'] })
+  kind: 'APPOINTMENT' | 'SALE' | 'PAYMENT';
+
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  occurredAt: Date;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty()
+  status: string;
+
+  @ApiProperty({ example: 250 })
+  amount: number;
+
+  @ApiPropertyOptional()
+  metadata?: Record<string, unknown>;
+}
+
+export class CustomerTimelineResponseDto {
+  @ApiProperty({ type: CustomerResponseDto })
+  customer: CustomerResponseDto;
+
+  @ApiProperty({ type: CustomerTimelineSummaryDto })
+  summary: CustomerTimelineSummaryDto;
+
+  @ApiProperty({ type: [CustomerTimelineEventDto] })
+  timeline: CustomerTimelineEventDto[];
+}

@@ -83,4 +83,39 @@ export class CustomersRepository {
       where: { id: customerId, tenantId },
     });
   }
+
+  async findTimelineData(tenantId: string, customerId: string) {
+    const customer = await this.findById(tenantId, customerId);
+    if (!customer) {
+      return null;
+    }
+
+    const [appointments, sales, payments] = await Promise.all([
+      this.prisma.appointment.findMany({
+        where: { tenantId, customerId },
+        include: {
+          service: { select: { id: true, name: true } },
+          resource: { select: { id: true, name: true } },
+        },
+        orderBy: { startAt: 'desc' },
+      }),
+      this.prisma.sale.findMany({
+        where: { tenantId, customerId },
+        include: {
+          items: {
+            include: {
+              product: { select: { id: true, name: true } },
+            },
+          },
+        },
+        orderBy: { soldAt: 'desc' },
+      }),
+      this.prisma.paymentRecord.findMany({
+        where: { tenantId, customerId },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    return { customer, appointments, sales, payments };
+  }
 }

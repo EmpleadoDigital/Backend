@@ -3,10 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AppointmentStatus } from '@prisma/client';
 import type {
   CreateCustomerDto,
   CustomerQueryDto,
   CustomerResponseDto,
+  CustomerTimelineEventDto,
+  CustomerTimelineResponseDto,
   PaginatedCustomersResponseDto,
   UpdateCustomerDto,
 } from '../dto/customers.dto.js';
@@ -121,6 +124,119 @@ export class CustomersService {
     }
     await this.customersRepository.delete(tenantId, customerId);
     return { deleted: true };
+  }
+
+  async getTimeline(
+    tenantId: string,
+    customerId: string,
+  ): Promise<CustomerTimelineResponseDto> {
+    const data = await this.customersRepository.findTimelineData(
+      tenantId,
+      customerId,
+    );
+    if (!data) {
+      throw new NotFoundException('Cliente no encontrado');
+    }
+
+    let pendingBalance = 0;
+    let appointmentsPaid = 0;
+    let completedAppointments = 0;
+    let noShows = 0;
+
+    const timeline: CustomerTimelineEventDto[] = [];
+
+    for (const appt of data.appointments) {
+      const priceTotal = Number(appt.priceTotal);
+      const amountPaid = Number(appt.amountPaid);
+
+      if (appt.status !== AppointmentStatus.CANCELLED) {
+        appointmentsPaid += amountPaid;
+        if (priceTotal > amountPaid) {
+          pendingBalance += priceTotal - amountPaid;
+        }
+      }
+      if (appt.status === AppointmentStatus.COMPLETED) {
+        completedAppointments++;
+      } else if (appt.status === AppointmentStatus.NO_SHOW) {
+        noShows++;
+      }
+
+      timeline.push({
+        kind: 'APPOINTMENT',
+        id: appt.id,
+        occurredAt: appt.startAt,
+        title: `${appt.service.name} (${appt.resource.name})`,
+        status: appt.status,
+        amount: priceTotal,
+        metadata: {
+          paymentStatus: appt.paymentStatus,
+          amountPaid,
+          endAt: appt.endAt,
+        },
+      });
+    }
+
+    let standaloneSalesTotal = 0;
+    for (const sale of data.sales) {
+      const saleTotal = Number(sale.total);
+      if (!sale.appointmentId) {
+        standaloneSalesTotal += saleTotal;
+      }
+
+      timeline.push({
+        kind: 'SALE',
+        id: sale.id,
+        occurredAt: sale.soldAt,
+        title: `Venta (${sale.items.length} articulos)`,
+        status: sale.paymentMethod,
+        amount: saleTotal,
+        metadata: {
+          appointmentId: sale.appointmentId,
+          items: sale.items.map((item) => ({
+            productName: item.product.name,
+            quantity: item.quantity,
+            lineTotal: Number(item.lineTotal),
+          })),
+        },
+      });
+    }
+
+    for (const payment of data.payments) {
+      timeline.push({
+        kind: 'PAYMENT',
+        id: payment.id,
+        occurredAt: payment.paidAt ?? payment.createdAt,
+        title: `Pago ${payment.provider}`,
+        status: payment.status,
+        amount: Number(payment.amount),
+        metadata: {
+          currency: payment.currency,
+          appointmentId: payment.appointmentId,
+          saleId: payment.saleId,
+        },
+      });
+    }
+
+    timeline.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+
+    const resolvedCount = completedAppointments + noShows;
+    const attendanceRate =
+      resolvedCount > 0
+        ? Number(((completedAppointments / resolvedCount) * 100).toFixed(1))
+        : 0;
+
+    return {
+      customer: data.customer,
+      summary: {
+        totalSpent: Number((appointmentsPaid + standaloneSalesTotal).toFixed(2)),
+        pendingBalance: Number(pendingBalance.toFixed(2)),
+        totalAppointments: data.appointments.length,
+        completedAppointments,
+        noShows,
+        attendanceRate,
+      },
+      timeline,
+    };
   }
 
   private normalizeTags(tags?: string[]): string[] {
