@@ -3,6 +3,7 @@ import { CoreModule } from './core/core.module.js';
 import { RealtimeModule } from './core/realtime/realtime.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
+import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -17,6 +18,7 @@ import { TenantModule } from './modules/tenant/tenant.module.js';
     CoreModule,
     RealtimeModule,
     StorageModule,
+    AppointmentsModule,
     AuthModule,
     AuditLogModule,
     CustomersModule,
