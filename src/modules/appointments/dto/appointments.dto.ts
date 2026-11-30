@@ -11,6 +11,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -215,4 +216,78 @@ export class PaginatedAppointmentsResponseDto {
     total: number;
     totalPages: number;
   };
+}
+
+export class FreeSlotsQueryDto {
+  @ApiProperty({ example: '2026-12-01' })
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'date debe tener formato YYYY-MM-DD',
+  })
+  date: string;
+
+  @ApiProperty()
+  @IsString()
+  serviceId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  resourceId?: string;
+
+  @ApiPropertyOptional({ minimum: 5, maximum: 120 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(5)
+  @Max(120)
+  stepMin?: number;
+
+  @ApiPropertyOptional({ example: 'America/Mexico_City' })
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+}
+
+export class FreeSlotItemDto {
+  @ApiProperty()
+  resourceId: string;
+
+  @ApiProperty()
+  resourceName: string;
+
+  @ApiProperty()
+  startAt: Date;
+
+  @ApiProperty()
+  endAt: Date;
+
+  @ApiProperty({ example: '09:00' })
+  startTimeLocal: string;
+
+  @ApiProperty({ example: '09:45' })
+  endTimeLocal: string;
+}
+
+export class FreeSlotsResponseDto {
+  @ApiProperty({ example: '2026-12-01' })
+  date: string;
+
+  @ApiProperty({ example: 'America/Mexico_City' })
+  timezone: string;
+
+  @ApiProperty()
+  serviceId: string;
+
+  @ApiProperty()
+  durationMin: number;
+
+  @ApiProperty()
+  bufferMin: number;
+
+  @ApiProperty()
+  resourcesCount: number;
+
+  @ApiProperty({ type: [FreeSlotItemDto] })
+  slots: FreeSlotItemDto[];
 }
