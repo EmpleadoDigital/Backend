@@ -1,0 +1,1 @@
+Este archivo no es una imagen y debe ser rechazado por la validacion de MIME.

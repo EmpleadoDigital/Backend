@@ -4,6 +4,24 @@ import { AppConfigService } from '../config/app-config.service.js';
 import { TenantContextService } from '../security/tenant-context.service.js';
 import { createTenantExtension } from './prisma-tenant.extension.js';
 
+function resolveDatabaseUrl(rawUrl?: string): string | undefined {
+  if (!rawUrl || !rawUrl.includes('pgbouncer=true')) {
+    return rawUrl;
+  }
+
+  let resolved = rawUrl;
+  if (!resolved.includes('connection_limit=')) {
+    resolved += (resolved.includes('?') ? '&' : '?') + 'connection_limit=3';
+  }
+  if (!resolved.includes('pool_timeout=')) {
+    resolved += (resolved.includes('?') ? '&' : '?') + 'pool_timeout=30';
+  }
+  if (!resolved.includes('connect_timeout=')) {
+    resolved += (resolved.includes('?') ? '&' : '?') + 'connect_timeout=30';
+  }
+  return resolved;
+}
+
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -16,11 +34,14 @@ export class PrismaService
     private readonly appConfig: AppConfigService,
     @Optional() private readonly tenantContext?: TenantContextService,
   ) {
-    super(
-      appConfig.databaseUrl
-        ? { datasources: { db: { url: appConfig.databaseUrl } } }
-        : undefined,
-    );
+    const databaseUrl = resolveDatabaseUrl(appConfig.databaseUrl);
+    super({
+      ...(databaseUrl ? { datasources: { db: { url: databaseUrl } } } : {}),
+      transactionOptions: {
+        maxWait: 10_000,
+        timeout: 20_000,
+      },
+    });
 
     if (this.tenantContext) {
       this.extendedClient = this.$extends(createTenantExtension(this.tenantContext));
