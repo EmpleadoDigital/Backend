@@ -4,6 +4,7 @@ import { RealtimeModule } from './core/realtime/realtime.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CustomersModule } from './modules/customers/customers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { PlansModule } from './modules/plans/plans.module.js';
@@ -18,6 +19,7 @@ import { TenantModule } from './modules/tenant/tenant.module.js';
     StorageModule,
     AuthModule,
     AuditLogModule,
+    CustomersModule,
     HealthModule,
     OnboardingModule,
     PlansModule,
