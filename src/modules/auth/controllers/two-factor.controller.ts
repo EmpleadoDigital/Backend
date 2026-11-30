@@ -38,6 +38,7 @@ export class TwoFactorController {
   constructor(private readonly twoFactorService: TwoFactorService) {}
 
   @Post('setup')
+  @HttpCode(HttpStatus.OK)
   @ApiBearerAuth('access-token')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @ApiOperation({
