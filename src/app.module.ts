@@ -5,6 +5,7 @@ import { StorageModule } from './core/storage/storage.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { PlansModule } from './modules/plans/plans.module.js';
 
 @Module({
@@ -15,6 +16,7 @@ import { PlansModule } from './modules/plans/plans.module.js';
     AuthModule,
     AuditLogModule,
     HealthModule,
+    OnboardingModule,
     PlansModule,
   ],
 })
