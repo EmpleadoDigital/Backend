@@ -3,6 +3,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Param,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { PlanGuard } from '../../plans/guards/plan.guard.js';
 import {
   CreatePayPalOrderDto,
   RegisterManualPaymentDto,
+  SendPaymentReminderDto,
 } from '../dto/payments.dto.js';
 import { PaymentsService } from '../services/payments.service.js';
 
@@ -70,6 +72,23 @@ export class PaymentsController {
   ) {
     return this.paymentsService.createPayPalOrder(
       this.requireTenantId(user),
+      dto,
+    );
+  }
+
+  @Post(':id/send-reminder')
+  @ApiOperation({
+    summary:
+      'Envia recordatorio de cobro por Meta WhatsApp con enlace PayPal Sandbox o CLABE descifrada',
+  })
+  sendReminder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: SendPaymentReminderDto,
+  ) {
+    return this.paymentsService.sendPaymentReminder(
+      this.requireTenantId(user),
+      id,
       dto,
     );
   }

@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AppointmentStatus,
@@ -14,6 +15,7 @@ import {
 import { PrismaService } from '../../../core/prisma/prisma.service.js';
 import { REALTIME_EVENTS } from '../../../core/realtime/realtime-events.type.js';
 import { RealtimeService } from '../../../core/realtime/realtime.service.js';
+import { PaymentsService } from '../../payments/services/payments.service.js';
 import { PlansService } from '../../plans/services/plans.service.js';
 import { MetaCloudApiService } from '../../whatsapp/services/meta-cloud-api.service.js';
 import type { ExecuteCopilotPlanDto } from '../dto/copilot.dto.js';
@@ -32,6 +34,7 @@ export class CopilotExecutorService {
     private readonly plansService: PlansService,
     private readonly metaCloudApi: MetaCloudApiService,
     private readonly realtimeService: RealtimeService,
+    @Optional() private readonly paymentsService?: PaymentsService,
   ) {}
 
   async executePlan(
@@ -168,11 +171,22 @@ export class CopilotExecutorService {
 
         const textToSend = override?.messageText?.trim() || item.messageText;
         try {
-          await this.metaCloudApi.sendText(
-            tenantId,
-            { to: item.customerPhone, text: textToSend },
-            { enforce24hWindow: false },
-          );
+          if (item.appointmentId && this.paymentsService) {
+            await this.paymentsService.sendPaymentReminder(
+              tenantId,
+              item.appointmentId,
+              {
+                includePayPalLink: true,
+                customMessage: textToSend,
+              },
+            );
+          } else {
+            await this.metaCloudApi.sendText(
+              tenantId,
+              { to: item.customerPhone, text: textToSend },
+              { enforce24hWindow: false },
+            );
+          }
           paymentsSent++;
         } catch (error: unknown) {
           paymentsFailed++;

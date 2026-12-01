@@ -183,6 +183,54 @@ export class PaymentsRepository {
     });
   }
 
+  async findByIdForTenant(tenantId: string, paymentId: string) {
+    return this.prisma.paymentRecord.findFirst({
+      where: { id: paymentId, tenantId },
+      include: {
+        customer: { select: { id: true, fullName: true, phone: true } },
+        appointment: {
+          include: {
+            service: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+  }
+
+  async findTenantForReminder(tenantId: string) {
+    return this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        id: true,
+        name: true,
+        bankClabeEnc: true,
+      },
+    });
+  }
+
+  async createPendingRecord(params: {
+    id: string;
+    tenantId: string;
+    appointmentId: string;
+    customerId: string;
+    amount: number;
+    currency: string;
+    provider: PaymentProvider;
+  }) {
+    return this.prisma.paymentRecord.create({
+      data: {
+        id: params.id,
+        tenantId: params.tenantId,
+        appointmentId: params.appointmentId,
+        customerId: params.customerId,
+        amount: params.amount,
+        currency: params.currency,
+        provider: params.provider,
+        status: PaymentRecordStatus.PENDING,
+      },
+    });
+  }
+
   async markPayPalCapturedTransaction(params: {
     paymentId: string;
     paypalCaptureId: string;
