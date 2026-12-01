@@ -15,6 +15,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { PlansModule } from './modules/plans/plans.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
+import { PromotionsModule } from './modules/promotions/promotions.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { ResourcesModule } from './modules/resources/resources.module.js';
 import { SalesModule } from './modules/sales/sales.module.js';
@@ -41,6 +42,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
     PaymentsModule,
     PlansModule,
     ProductsModule,
+    PromotionsModule,
     ReportsModule,
     ResourcesModule,
     SalesModule,
