@@ -34,6 +34,34 @@ export interface VerifyPayPalWebhookInput {
   webhookEvent: Record<string, unknown>;
 }
 
+export interface EnsureBillingPlanInput {
+  planCode: string;
+  planName: string;
+  monthlyPriceMxn: number;
+  setupFeeMxn?: number;
+}
+
+export interface CreatePayPalSubscriptionInput {
+  paypalPlanId: string;
+  tenantId: string;
+  planCode: string;
+  returnUrl: string;
+  cancelUrl: string;
+}
+
+export interface CreatePayPalSubscriptionResult {
+  subscriptionId: string;
+  status: string;
+  approvalUrl: string;
+}
+
+export interface PayPalSubscriptionDetails {
+  id: string;
+  status: string;
+  planId?: string;
+  customId?: string;
+}
+
 interface PayPalOAuthResponse {
   access_token?: string;
   expires_in?: number;
@@ -66,6 +94,8 @@ export class PayPalSandboxService {
   private readonly logger = new Logger(PayPalSandboxService.name);
   private cachedAccessToken: string | null = null;
   private tokenExpiresAt = 0;
+  private cachedProductId: string | null = null;
+  private readonly cachedPlanIds = new Map<string, string>();
 
   constructor(private readonly appConfig: AppConfigService) {}
 
@@ -233,6 +263,178 @@ export class PayPalSandboxService {
       this.logger.warn(`Fallo verificacion criptografica PayPal: ${msg}`);
       return false;
     }
+  }
+
+  async ensureBillingPlan(input: EnsureBillingPlanInput): Promise<string> {
+    const cacheKey = `${input.planCode}:${input.monthlyPriceMxn}:${input.setupFeeMxn ?? 0}`;
+    const existingPlanId = this.cachedPlanIds.get(cacheKey);
+    if (existingPlanId) {
+      return existingPlanId;
+    }
+
+    const token = await this.getAccessToken();
+    if (!this.cachedProductId) {
+      const product = await this.requestJson<{ id: string }>(
+        '/v1/catalogs/products',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: 'Empleado Digital SaaS',
+            description: 'Suscripcion mensual plataforma Empleado Digital',
+            type: 'SERVICE',
+            category: 'SOFTWARE',
+          }),
+        },
+      );
+      if (!product.id) {
+        throw new BadGatewayException(
+          'PayPal Sandbox no devolvio ID de producto SaaS',
+        );
+      }
+      this.cachedProductId = product.id;
+    }
+
+    const setupFee = Number(input.setupFeeMxn ?? 0);
+    const planPayload: Record<string, unknown> = {
+      product_id: this.cachedProductId,
+      name: `Empleado Digital ${input.planName}`,
+      description: `Plan ${input.planCode} mensual en MXN`,
+      status: 'ACTIVE',
+      billing_cycles: [
+        {
+          frequency: { interval_unit: 'MONTH', interval_count: 1 },
+          tenure_type: 'REGULAR',
+          sequence: 1,
+          total_cycles: 0,
+          pricing_scheme: {
+            fixed_price: {
+              value: Number(input.monthlyPriceMxn).toFixed(2),
+              currency_code: 'MXN',
+            },
+          },
+        },
+      ],
+      payment_preferences: {
+        auto_bill_outstanding: true,
+        payment_failure_threshold: 3,
+        ...(setupFee > 0
+          ? {
+              setup_fee: {
+                value: setupFee.toFixed(2),
+                currency_code: 'MXN',
+              },
+              setup_fee_failure_action: 'CANCEL',
+            }
+          : {}),
+      },
+    };
+
+    const plan = await this.requestJson<{ id: string }>('/v1/billing/plans', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(planPayload),
+    });
+
+    if (!plan.id) {
+      throw new BadGatewayException(
+        'PayPal Sandbox no devolvio ID de plan de suscripcion',
+      );
+    }
+
+    this.cachedPlanIds.set(cacheKey, plan.id);
+    return plan.id;
+  }
+
+  async createSubscription(
+    input: CreatePayPalSubscriptionInput,
+  ): Promise<CreatePayPalSubscriptionResult> {
+    const token = await this.getAccessToken();
+    const res = await this.requestJson<{
+      id: string;
+      status: string;
+      links?: PayPalLink[];
+    }>('/v1/billing/subscriptions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        plan_id: input.paypalPlanId,
+        custom_id: `${input.tenantId}:${input.planCode}`,
+        application_context: {
+          brand_name: 'Empleado Digital',
+          user_action: 'SUBSCRIBE_NOW',
+          return_url: input.returnUrl,
+          cancel_url: input.cancelUrl,
+        },
+      }),
+    });
+
+    const approve =
+      res.links?.find((link) => link.rel === 'approve') ??
+      res.links?.find((link) => link.rel === 'payer-action');
+
+    if (!res.id || !approve?.href) {
+      throw new BadGatewayException(
+        'PayPal Sandbox no devolvio suscripcion o approvalUrl valida',
+      );
+    }
+
+    return {
+      subscriptionId: res.id,
+      status: res.status,
+      approvalUrl: approve.href,
+    };
+  }
+
+  async getSubscription(
+    paypalSubscriptionId: string,
+  ): Promise<PayPalSubscriptionDetails> {
+    const token = await this.getAccessToken();
+    const res = await this.requestJson<{
+      id: string;
+      status: string;
+      plan_id?: string;
+      custom_id?: string;
+    }>(`/v1/billing/subscriptions/${encodeURIComponent(paypalSubscriptionId)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return {
+      id: res.id,
+      status: res.status,
+      planId: res.plan_id,
+      customId: res.custom_id,
+    };
+  }
+
+  async cancelSubscription(
+    paypalSubscriptionId: string,
+    reason = 'Cancelado por el propietario desde Empleado Digital',
+  ): Promise<void> {
+    const token = await this.getAccessToken();
+    await this.requestJson<unknown>(
+      `/v1/billing/subscriptions/${encodeURIComponent(paypalSubscriptionId)}/cancel`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reason }),
+      },
+    );
   }
 
   protected async getAccessToken(): Promise<string> {
