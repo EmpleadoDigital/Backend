@@ -1,13 +1,15 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { AppointmentPaymentStatus, PaymentRecordStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../../core/config/app-config.service.js';
 import type { RealtimeService } from '../../../core/realtime/realtime.service.js';
+import type { EncryptionService } from '../../../core/security/encryption.service.js';
+import type { MetaCloudApiService } from '../../whatsapp/services/meta-cloud-api.service.js';
 import type { PaymentsRepository } from '../repositories/payments.repository.js';
 import type { PayPalSandboxService } from './paypal-sandbox.service.js';
 import { PaymentsService } from './payments.service.js';
 
-describe('PaymentsService (BE-32)', () => {
+describe('PaymentsService (BE-32 & BE-33)', () => {
   let service: PaymentsService;
   let repository: {
     findAppointmentForPayment: ReturnType<typeof vi.fn>;
@@ -15,13 +17,20 @@ describe('PaymentsService (BE-32)', () => {
     findByIdPublic: ReturnType<typeof vi.fn>;
     findByPaypalOrderId: ReturnType<typeof vi.fn>;
     markPayPalCapturedTransaction: ReturnType<typeof vi.fn>;
+    findByIdForTenant: ReturnType<typeof vi.fn>;
+    findLatestPendingByAppointment: ReturnType<typeof vi.fn>;
+    findTenantForReminder: ReturnType<typeof vi.fn>;
+    createPendingRecord: ReturnType<typeof vi.fn>;
   };
   let realtimeService: { emitToTenant: ReturnType<typeof vi.fn> };
   let paypalSandbox: {
+    isConfigured: ReturnType<typeof vi.fn>;
     createOrder: ReturnType<typeof vi.fn>;
     captureOrder: ReturnType<typeof vi.fn>;
     verifyWebhookSignature: ReturnType<typeof vi.fn>;
   };
+  let encryptionService: { decrypt: ReturnType<typeof vi.fn> };
+  let metaCloudApi: { sendTemplate: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     repository = {
@@ -30,14 +39,29 @@ describe('PaymentsService (BE-32)', () => {
       findByIdPublic: vi.fn(),
       findByPaypalOrderId: vi.fn(),
       markPayPalCapturedTransaction: vi.fn(),
+      findByIdForTenant: vi.fn(),
+      findLatestPendingByAppointment: vi.fn(),
+      findTenantForReminder: vi.fn(),
+      createPendingRecord: vi.fn(),
     };
     realtimeService = {
       emitToTenant: vi.fn(),
     };
     paypalSandbox = {
+      isConfigured: vi.fn(() => true),
       createOrder: vi.fn(),
       captureOrder: vi.fn(),
       verifyWebhookSignature: vi.fn(),
+    };
+    encryptionService = {
+      decrypt: vi.fn(() => '012180001234567897'),
+    };
+    metaCloudApi = {
+      sendTemplate: vi.fn(async () => ({
+        messageLogId: 'msg-1',
+        metaMessageId: 'wamid.123',
+        deliveryStatus: 'SENT',
+      })),
     };
 
     service = new PaymentsService(
@@ -45,6 +69,8 @@ describe('PaymentsService (BE-32)', () => {
       realtimeService as unknown as RealtimeService,
       paypalSandbox as unknown as PayPalSandboxService,
       { frontendUrl: 'http://localhost:5173' } as AppConfigService,
+      encryptionService as unknown as EncryptionService,
+      metaCloudApi as unknown as MetaCloudApiService,
     );
   });
 
@@ -160,5 +186,79 @@ describe('PaymentsService (BE-32)', () => {
       alreadyPaid: true,
     });
     expect(realtimeService.emitToTenant).not.toHaveBeenCalled();
+  });
+
+  it('sends WhatsApp payment reminder creating PayPal order and decrypting CLABE when requested', async () => {
+    const appointment = {
+      id: 'appt-1',
+      customerId: 'cust-1',
+      priceTotal: 400,
+      amountPaid: 100,
+      service: { id: 'svc-1', name: 'Corte VIP' },
+      customer: { id: 'cust-1', fullName: 'Ana', phone: '+525511223344' },
+    };
+    const createdPayment = {
+      id: 'pay_created_1',
+      appointmentId: 'appt-1',
+      customerId: 'cust-1',
+      amount: 300,
+      currency: 'MXN',
+      paypalOrderId: 'PP-ORD-REM',
+      approvalUrl: 'https://www.sandbox.paypal.com/checkoutnow?token=PP-ORD-REM',
+      status: PaymentRecordStatus.PENDING,
+      customer: appointment.customer,
+      appointment,
+    };
+
+    repository.findByIdForTenant
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(createdPayment);
+    repository.findAppointmentForPayment.mockResolvedValue(appointment);
+    repository.findLatestPendingByAppointment.mockResolvedValue(null);
+    paypalSandbox.createOrder.mockResolvedValue({
+      orderId: 'PP-ORD-REM',
+      status: 'CREATED',
+      approvalUrl: createdPayment.approvalUrl,
+    });
+    repository.createPayPalPendingRecord.mockResolvedValue({ id: 'pay_created_1' });
+    repository.findTenantForReminder.mockResolvedValue({
+      id: 'tenant-1',
+      name: 'Barberia Central',
+      bankClabeEnc: 'enc:clabe',
+    });
+
+    const res = await service.sendPaymentReminder('tenant-1', 'appt-1', {
+      includePayPalLink: true,
+      includeBankClabe: true,
+    });
+
+    expect(encryptionService.decrypt).toHaveBeenCalledWith('enc:clabe');
+    expect(metaCloudApi.sendTemplate).toHaveBeenCalledWith(
+      'tenant-1',
+      expect.objectContaining({
+        to: '+525511223344',
+        templateName: 'recordatorio_pago',
+        bodyParameters: [
+          'Ana',
+          '300.00 MXN',
+          'Corte VIP',
+          expect.stringContaining('012180001234567897'),
+        ],
+      }),
+      { requiredFeature: 'payment_reminders' },
+    );
+    expect(res.clabeIncluded).toBe(true);
+    expect(res.metaMessageId).toBe('wamid.123');
+  });
+
+  it('rejects payment reminder when PaymentRecord is already PAID', async () => {
+    repository.findByIdForTenant.mockResolvedValue({
+      id: 'pay_done',
+      status: PaymentRecordStatus.PAID,
+    });
+
+    await expect(
+      service.sendPaymentReminder('tenant-1', 'pay_done', {}),
+    ).rejects.toThrow(BadRequestException);
   });
 });

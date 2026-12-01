@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module.js';
 import { CopilotController } from './controllers/copilot.controller.js';
 import { AgentExecutionLogRepository } from './repositories/agent-execution-log.repository.js';
@@ -11,7 +12,7 @@ import { CopilotToolsExecutor } from './tools/copilot-tools.executor.js';
 
 @Global()
 @Module({
-  imports: [AppointmentsModule, WhatsAppModule],
+  imports: [AppointmentsModule, WhatsAppModule, PaymentsModule],
   controllers: [CopilotController],
   providers: [
     AgentExecutionLogRepository,

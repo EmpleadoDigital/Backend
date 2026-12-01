@@ -5,14 +5,21 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { AppointmentPaymentStatus } from '@prisma/client';
+import {
+  AppointmentPaymentStatus,
+  PaymentProvider,
+  PaymentRecordStatus,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AppConfigService } from '../../../core/config/app-config.service.js';
 import { REALTIME_EVENTS } from '../../../core/realtime/realtime-events.type.js';
 import { RealtimeService } from '../../../core/realtime/realtime.service.js';
+import { EncryptionService } from '../../../core/security/encryption.service.js';
+import { MetaCloudApiService } from '../../whatsapp/services/meta-cloud-api.service.js';
 import type {
   CreatePayPalOrderDto,
   RegisterManualPaymentDto,
+  SendPaymentReminderDto,
 } from '../dto/payments.dto.js';
 import { PaymentsRepository } from '../repositories/payments.repository.js';
 import { PayPalSandboxService } from './paypal-sandbox.service.js';
@@ -31,6 +38,8 @@ export class PaymentsService {
     private readonly realtimeService: RealtimeService,
     private readonly paypalSandbox: PayPalSandboxService,
     private readonly appConfig: AppConfigService,
+    private readonly encryptionService: EncryptionService,
+    private readonly metaCloudApi: MetaCloudApiService,
   ) {}
 
   registerSubscriptionWebhookHandler(handler: SubscriptionWebhookHandler): void {
@@ -361,5 +370,163 @@ export class PaymentsService {
     }
 
     return { received: true, handled: false, eventType };
+  }
+
+  async sendPaymentReminder(
+    tenantId: string,
+    paymentOrAppointmentId: string,
+    dto: SendPaymentReminderDto = {},
+  ) {
+    const frontendBase = this.appConfig.frontendUrl.replace(/\/+$/, '');
+    const includePayPalLink = dto.includePayPalLink !== false;
+
+    let paymentRecord = await this.repository.findByIdForTenant(
+      tenantId,
+      paymentOrAppointmentId,
+    );
+
+    let appointment = paymentRecord?.appointment ?? null;
+    let customer = paymentRecord?.customer ?? null;
+
+    if (!paymentRecord) {
+      const foundAppointment = await this.repository.findAppointmentForPayment(
+        tenantId,
+        paymentOrAppointmentId,
+      );
+      if (!foundAppointment) {
+        throw new NotFoundException('Cobro o cita no encontrada');
+      }
+
+      appointment = foundAppointment;
+      customer = foundAppointment.customer;
+
+      const remaining = Math.max(
+        0,
+        Number(foundAppointment.priceTotal) -
+          Number(foundAppointment.amountPaid),
+      );
+      if (remaining <= 0) {
+        throw new BadRequestException('Esta cita ya esta liquidada');
+      }
+
+      const existingPending =
+        await this.repository.findLatestPendingByAppointment(
+          tenantId,
+          foundAppointment.id,
+        );
+
+      if (existingPending) {
+        paymentRecord = await this.repository.findByIdForTenant(
+          tenantId,
+          existingPending.id,
+        );
+      } else if (includePayPalLink && this.paypalSandbox.isConfigured()) {
+        const order = await this.createPayPalOrder(tenantId, {
+          appointmentId: foundAppointment.id,
+        });
+        paymentRecord = await this.repository.findByIdForTenant(
+          tenantId,
+          order.paymentId,
+        );
+      } else {
+        const created = await this.repository.createPendingRecord({
+          id: `pay_${randomUUID().replaceAll('-', '').slice(0, 20)}`,
+          tenantId,
+          appointmentId: foundAppointment.id,
+          customerId: foundAppointment.customerId,
+          amount: remaining,
+          currency: 'MXN',
+          provider: PaymentProvider.MANUAL,
+        });
+        paymentRecord = await this.repository.findByIdForTenant(
+          tenantId,
+          created.id,
+        );
+      }
+    } else if (paymentRecord.status !== PaymentRecordStatus.PENDING) {
+      throw new BadRequestException(
+        'Solo se pueden enviar recordatorios para cobros pendientes',
+      );
+    }
+
+    if (!paymentRecord) {
+      throw new NotFoundException('No se pudo resolver el registro de cobro');
+    }
+
+    if (
+      includePayPalLink &&
+      !paymentRecord.paypalOrderId &&
+      paymentRecord.appointmentId &&
+      this.paypalSandbox.isConfigured()
+    ) {
+      const order = await this.createPayPalOrder(tenantId, {
+        appointmentId: paymentRecord.appointmentId,
+        amount: Number(paymentRecord.amount),
+        currency: paymentRecord.currency,
+      });
+      paymentRecord =
+        (await this.repository.findByIdForTenant(tenantId, order.paymentId)) ??
+        paymentRecord;
+    }
+
+    const phone = customer?.phone ?? paymentRecord.customer?.phone;
+    if (!phone) {
+      throw new BadRequestException(
+        'El cliente no tiene telefono registrado para enviar recordatorio',
+      );
+    }
+
+    const tenant = await this.repository.findTenantForReminder(tenantId);
+    let decryptedClabe: string | null = null;
+    if (dto.includeBankClabe && tenant?.bankClabeEnc) {
+      try {
+        decryptedClabe = this.encryptionService.decrypt(tenant.bankClabeEnc);
+      } catch {
+        this.logger.warn(
+          `No se pudo descifrar bankClabeEnc del tenant ${tenantId}`,
+        );
+      }
+    }
+
+    const publicUrl = `${frontendBase}/pay/${paymentRecord.id}`;
+    const paymentReference = decryptedClabe
+      ? `Link: ${publicUrl} | CLABE: ${decryptedClabe}`
+      : dto.customMessage?.trim()
+        ? `${dto.customMessage.trim()} (${publicUrl})`
+        : publicUrl;
+
+    const amountFormatted = `${Number(paymentRecord.amount).toFixed(2)} ${paymentRecord.currency}`;
+    const serviceName =
+      appointment?.service?.name ?? tenant?.name ?? 'Servicio agendado';
+
+    const messageResult = await this.metaCloudApi.sendTemplate(
+      tenantId,
+      {
+        to: phone,
+        templateName: 'recordatorio_pago',
+        languageCode: 'es_MX',
+        bodyParameters: [
+          customer?.fullName ?? 'Cliente',
+          amountFormatted,
+          serviceName,
+          paymentReference,
+        ],
+      },
+      { requiredFeature: 'payment_reminders' },
+    );
+
+    return {
+      paymentId: paymentRecord.id,
+      appointmentId: paymentRecord.appointmentId,
+      customerId: paymentRecord.customerId,
+      customerPhone: phone,
+      amount: Number(paymentRecord.amount),
+      currency: paymentRecord.currency,
+      paymentUrl: publicUrl,
+      approvalUrl: paymentRecord.approvalUrl,
+      clabeIncluded: Boolean(decryptedClabe),
+      metaMessageId: messageResult.metaMessageId,
+      deliveryStatus: messageResult.deliveryStatus,
+    };
   }
 }
