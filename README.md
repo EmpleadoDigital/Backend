@@ -190,22 +190,28 @@ src/
     security/           # EncryptionService (AES-256-GCM) y TenantGuard
     storage/            # StorageService (local / Supabase bucket privado con Signed URLs)
   modules/
+    admin/              # Portal SuperAdmin SaaS (MRR, consumo, override tenants y auditoria)
     appointments/       # Citas, prevencion de empalmes, maquina de estados y huecos libres
     audit-log/          # Bitacora SecurityAuditLog
     auth/               # Registro/login Argon2id, JWT, refresh rotativo y 2FA TOTP
+    copilot/            # Agente Copiloto Gemini (@google/genai), tools, chat y ejecutor de planes
     customers/          # Mini-CRM E.164, etiquetas, cuotas y timeline unificado
     discount-rules/     # Reglas de descuento con vigencia y alcance
     google-calendar/    # Sincronizacion bidireccional OAuth2 + Push Webhooks
     health/             # Estado operativo y conectividad BD
     onboarding/         # Plantillas por giro y wizard atomico
+    payments/           # Adeudos, pago manual, PayPal Sandbox REST v2, checkout publico y recordatorios
     plans/              # Planes FREE/BASIC/PRO, PlanGuard, @CheckQuota, @RequiresFeature
     products/           # Catalogo de productos, margenes y alertas de stock minimo
+    promotions/         # Promociones manuales, segmentacion de audiencia y envio por WhatsApp
+    reports/            # Reporte operativo en 4 vistas y KPIs de validacion 30 dias
     resources/          # Recursos reservables, horarios semanales y cuentas STAFF
     sales/              # Ventas atomicas, decremento de stock, margen y resumen por periodo
     scheduler/          # Cron local @nestjs/schedule (recordatorios 24h y Google Watch)
     services/           # Catalogo de servicios (duracion, buffer, precio, anticipo)
+    subscriptions/      # Suscripciones SaaS con PayPal Sandbox, webhooks y cancelacion a FREE
     tenant/             # Perfil del negocio, Google Maps Places/Geocoding, CLABE cifrada y logo
-    whatsapp/           # Cliente Meta Cloud API, canal cifrado, plantillas y webhook HMAC
+    whatsapp/           # Cliente Meta Cloud API, canal cifrado, plantillas, inbox y webhook HMAC
 ```
 
 ---
