@@ -169,4 +169,64 @@ describe('PayPalSandboxService', () => {
     expect(valid).toBe(true);
     expect(missingHeaders).toBe(false);
   });
+
+  it('creates billing product/plan (with cache) and creates SaaS subscription', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          JSON.stringify({ access_token: 'tok_sub', expires_in: 3600 }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ id: 'PROD-1' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ id: 'P-PLAN-PRO' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            id: 'I-SUB-1',
+            status: 'APPROVAL_PENDING',
+            links: [
+              {
+                rel: 'approve',
+                href: 'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA1',
+              },
+            ],
+          }),
+      });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const service = new PayPalSandboxService(createConfig());
+    const planId1 = await service.ensureBillingPlan({
+      planCode: 'PRO',
+      planName: 'Pro',
+      monthlyPriceMxn: 700,
+      setupFeeMxn: 300,
+    });
+    const planId2 = await service.ensureBillingPlan({
+      planCode: 'PRO',
+      planName: 'Pro',
+      monthlyPriceMxn: 700,
+      setupFeeMxn: 300,
+    });
+    const sub = await service.createSubscription({
+      paypalPlanId: planId1,
+      tenantId: 'tenant-1',
+      planCode: 'PRO',
+      returnUrl: 'http://localhost:5173/settings/billing',
+      cancelUrl: 'http://localhost:5173/settings/billing?cancel=1',
+    });
+
+    expect(planId1).toBe('P-PLAN-PRO');
+    expect(planId2).toBe('P-PLAN-PRO');
+    expect(sub.subscriptionId).toBe('I-SUB-1');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
 });

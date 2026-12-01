@@ -21,6 +21,7 @@ import { ResourcesModule } from './modules/resources/resources.module.js';
 import { SalesModule } from './modules/sales/sales.module.js';
 import { SchedulerModule } from './modules/scheduler/scheduler.module.js';
 import { ServicesModule } from './modules/services/services.module.js';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { TenantModule } from './modules/tenant/tenant.module.js';
 import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
 
@@ -48,6 +49,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
     SalesModule,
     SchedulerModule,
     ServicesModule,
+    SubscriptionsModule,
     TenantModule,
     WhatsAppModule,
   ],
