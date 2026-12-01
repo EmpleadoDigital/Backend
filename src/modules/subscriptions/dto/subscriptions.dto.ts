@@ -29,6 +29,17 @@ export class ActivatePayPalSubscriptionDto {
   planCode?: PlanCode;
 }
 
+export class CapturePayPalSubscriptionOrderDto {
+  @ApiProperty({ example: '5O190127TN364715T' })
+  @IsString()
+  paypalOrderId!: string;
+
+  @ApiPropertyOptional({ enum: PlanCode })
+  @IsOptional()
+  @IsEnum(PlanCode)
+  planCode?: PlanCode;
+}
+
 export class CancelSubscriptionDto {
   @ApiPropertyOptional({ example: 'Cambio de necesidades del negocio' })
   @IsOptional()

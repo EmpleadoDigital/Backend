@@ -261,4 +261,14 @@ describe('PaymentsService (BE-32 & BE-33)', () => {
       service.sendPaymentReminder('tenant-1', 'pay_done', {}),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('returns public PayPal client config for inline card checkout', () => {
+    const cfg = service.getPayPalClientConfig();
+    expect(cfg).toEqual({
+      configured: true,
+      clientId: null,
+      mode: undefined,
+      currency: 'MXN',
+    });
+  });
 });

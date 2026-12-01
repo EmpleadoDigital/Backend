@@ -11,6 +11,7 @@ export interface CreatePayPalOrderInput {
   currency?: string;
   description: string;
   referenceId: string;
+  customId?: string;
   returnUrl: string;
   cancelUrl: string;
 }
@@ -123,6 +124,7 @@ export class PayPalSandboxService {
       purchase_units: [
         {
           reference_id: input.referenceId,
+          ...(input.customId ? { custom_id: input.customId } : {}),
           description: input.description.slice(0, 127),
           amount: {
             currency_code: currency,
@@ -132,7 +134,8 @@ export class PayPalSandboxService {
       ],
       application_context: {
         brand_name: 'Empleado Digital',
-        landing_page: 'LOGIN',
+        landing_page: 'BILLING',
+        shipping_preference: 'NO_SHIPPING',
         user_action: 'PAY_NOW',
         return_url: input.returnUrl,
         cancel_url: input.cancelUrl,

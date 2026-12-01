@@ -14,6 +14,7 @@ import { PaymentsService } from '../../payments/services/payments.service.js';
 import type {
   ActivatePayPalSubscriptionDto,
   CancelSubscriptionDto,
+  CapturePayPalSubscriptionOrderDto,
   CreatePayPalSubscriptionDto,
 } from '../dto/subscriptions.dto.js';
 import { SubscriptionsRepository } from '../repositories/subscriptions.repository.js';
@@ -182,6 +183,112 @@ export class SubscriptionsService implements OnModuleInit {
       planName: updated.plan.name,
       status: updated.status,
       paypalSubscriptionId: updated.paypalSubscriptionId,
+      currentPeriodStart: updated.currentPeriodStart,
+      currentPeriodEnd: updated.currentPeriodEnd,
+    };
+  }
+
+  async createPayPalPlanOrder(
+    tenantId: string,
+    dto: CreatePayPalSubscriptionDto,
+  ) {
+    if (dto.planCode === PlanCode.FREE) {
+      throw new BadRequestException(
+        'Para cambiar al plan FREE utiliza POST /api/subscriptions/cancel',
+      );
+    }
+
+    const plan = await this.repository.findPlanByCode(dto.planCode);
+    if (!plan) {
+      throw new NotFoundException(`Plan '${dto.planCode}' no encontrado`);
+    }
+
+    const monthlyPriceMxn = Number(plan.monthlyPriceMxn);
+    const setupFeeMxn = Number(plan.setupFeeMxn);
+    const totalAmount = monthlyPriceMxn + setupFeeMxn;
+
+    const frontendBase = this.appConfig.frontendUrl.replace(/\/+$/, '');
+    const returnUrl =
+      dto.returnUrl?.trim() ||
+      `${frontendBase}/settings/billing?subscription=approved&plan=${plan.code}`;
+    const cancelUrl =
+      dto.cancelUrl?.trim() ||
+      `${frontendBase}/settings/billing?subscription=cancelled&plan=${plan.code}`;
+
+    const order = await this.paypalSandbox.createOrder({
+      amount: totalAmount,
+      currency: 'MXN',
+      description: `Empleado Digital - Plan ${plan.name}`,
+      referenceId: `sub_${tenantId.slice(0, 12)}_${plan.code}`,
+      customId: `${tenantId}:${plan.code}`,
+      returnUrl,
+      cancelUrl,
+    });
+
+    return {
+      paypalOrderId: order.orderId,
+      status: order.status,
+      planCode: plan.code,
+      planName: plan.name,
+      amount: totalAmount,
+      currency: 'MXN',
+      monthlyPriceMxn,
+      setupFeeMxn,
+    };
+  }
+
+  async capturePayPalPlanOrder(
+    tenantId: string,
+    dto: CapturePayPalSubscriptionOrderDto,
+  ) {
+    if (!dto.planCode || dto.planCode === PlanCode.FREE) {
+      throw new BadRequestException(
+        'Debes indicar un plan valido (BASIC o PRO) para activar la suscripcion',
+      );
+    }
+
+    const targetPlan = await this.repository.findPlanByCode(dto.planCode);
+    if (!targetPlan) {
+      throw new NotFoundException(`Plan '${dto.planCode}' no encontrado`);
+    }
+
+    const capture = await this.paypalSandbox.captureOrder(
+      dto.paypalOrderId.trim(),
+    );
+
+    const now = new Date();
+    const updated = await this.repository.updateSubscriptionTransaction({
+      tenantId,
+      planId: targetPlan.id,
+      status: SubscriptionStatus.ACTIVE,
+      paypalSubscriptionId: capture.captureId || capture.orderId,
+      currentPeriodStart: now,
+      currentPeriodEnd: new Date(now.getTime() + THIRTY_DAYS_MS),
+      resetAiUsage: true,
+    });
+
+    this.realtimeService.emitToTenant(
+      tenantId,
+      REALTIME_EVENTS.SUBSCRIPTION_UPDATED,
+      {
+        subscriptionId: updated.id,
+        planCode: updated.plan.code,
+        status: updated.status,
+        paypalSubscriptionId: updated.paypalSubscriptionId,
+        currentPeriodEnd: updated.currentPeriodEnd,
+      },
+    );
+
+    return {
+      id: updated.id,
+      tenantId: updated.tenantId,
+      planCode: updated.plan.code,
+      planName: updated.plan.name,
+      status: updated.status,
+      paypalOrderId: capture.orderId,
+      paypalCaptureId: capture.captureId,
+      amount: capture.amount,
+      currency: capture.currency,
       currentPeriodStart: updated.currentPeriodStart,
       currentPeriodEnd: updated.currentPeriodEnd,
     };

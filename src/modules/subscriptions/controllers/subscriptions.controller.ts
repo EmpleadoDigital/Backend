@@ -18,6 +18,7 @@ import type { AuthenticatedUser } from '../../auth/entities/authenticated-user.e
 import {
   ActivatePayPalSubscriptionDto,
   CancelSubscriptionDto,
+  CapturePayPalSubscriptionOrderDto,
   CreatePayPalSubscriptionDto,
 } from '../dto/subscriptions.dto.js';
 import { SubscriptionsService } from '../services/subscriptions.service.js';
@@ -75,6 +76,37 @@ export class SubscriptionsController {
     @Body() dto: ActivatePayPalSubscriptionDto,
   ) {
     return this.subscriptionsService.activatePayPalSubscription(
+      this.requireTenantId(user),
+      dto,
+    );
+  }
+
+  @Post('paypal/create-order')
+  @ApiOperation({
+    summary:
+      'Crea orden PayPal v2 (compatible con pago directo con tarjeta embebido) para plan BASIC o PRO',
+  })
+  createPayPalPlanOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreatePayPalSubscriptionDto,
+  ) {
+    return this.subscriptionsService.createPayPalPlanOrder(
+      this.requireTenantId(user),
+      dto,
+    );
+  }
+
+  @Post('paypal/capture-order')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Captura orden PayPal pagada con tarjeta y activa el plan BASIC o PRO al instante',
+  })
+  capturePayPalPlanOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CapturePayPalSubscriptionOrderDto,
+  ) {
+    return this.subscriptionsService.capturePayPalPlanOrder(
       this.requireTenantId(user),
       dto,
     );

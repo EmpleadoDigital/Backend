@@ -22,6 +22,8 @@ describe('SubscriptionsService (BE-37)', () => {
     createSubscription: ReturnType<typeof vi.fn>;
     getSubscription: ReturnType<typeof vi.fn>;
     cancelSubscription: ReturnType<typeof vi.fn>;
+    createOrder: ReturnType<typeof vi.fn>;
+    captureOrder: ReturnType<typeof vi.fn>;
   };
   let paymentsService: {
     registerSubscriptionWebhookHandler: ReturnType<typeof vi.fn>;
@@ -45,6 +47,18 @@ describe('SubscriptionsService (BE-37)', () => {
       })),
       getSubscription: vi.fn(),
       cancelSubscription: vi.fn(async () => undefined),
+      createOrder: vi.fn(async () => ({
+        orderId: 'PP-PLAN-ORDER-1',
+        status: 'CREATED',
+        approvalUrl: 'https://www.sandbox.paypal.com/checkoutnow?token=PP-PLAN-ORDER-1',
+      })),
+      captureOrder: vi.fn(async () => ({
+        orderId: 'PP-PLAN-ORDER-1',
+        captureId: 'CAP-PLAN-1',
+        status: 'COMPLETED',
+        amount: 1000,
+        currency: 'MXN',
+      })),
     };
     paymentsService = {
       registerSubscriptionWebhookHandler: vi.fn(),
@@ -166,5 +180,63 @@ describe('SubscriptionsService (BE-37)', () => {
     await expect(
       service.createPayPalSubscription('tenant-1', { planCode: PlanCode.FREE }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('creates PayPal v2 card order for PRO summing monthly price + setupFee', async () => {
+    repository.findPlanByCode.mockResolvedValue({
+      id: 'plan-pro-id',
+      code: PlanCode.PRO,
+      name: 'Pro',
+      monthlyPriceMxn: 700,
+      setupFeeMxn: 300,
+    });
+
+    const res = await service.createPayPalPlanOrder('tenant-1', {
+      planCode: PlanCode.PRO,
+    });
+
+    expect(paypalSandbox.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 1000,
+        currency: 'MXN',
+        customId: 'tenant-1:PRO',
+      }),
+    );
+    expect(res.paypalOrderId).toBe('PP-PLAN-ORDER-1');
+    expect(res.amount).toBe(1000);
+  });
+
+  it('captures PayPal card order for BASIC/PRO, updates DB and emits subscription:updated', async () => {
+    repository.findPlanByCode.mockResolvedValue({
+      id: 'plan-pro-id',
+      code: PlanCode.PRO,
+      name: 'Pro',
+    });
+    repository.updateSubscriptionTransaction.mockResolvedValue({
+      id: 'sub-1',
+      tenantId: 'tenant-1',
+      status: SubscriptionStatus.ACTIVE,
+      paypalSubscriptionId: 'CAP-PLAN-1',
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(),
+      plan: { code: PlanCode.PRO, name: 'Pro' },
+    });
+
+    const res = await service.capturePayPalPlanOrder('tenant-1', {
+      paypalOrderId: 'PP-PLAN-ORDER-1',
+      planCode: PlanCode.PRO,
+    });
+
+    expect(paypalSandbox.captureOrder).toHaveBeenCalledWith('PP-PLAN-ORDER-1');
+    expect(res.planCode).toBe(PlanCode.PRO);
+    expect(res.paypalCaptureId).toBe('CAP-PLAN-1');
+    expect(realtimeService.emitToTenant).toHaveBeenCalledWith(
+      'tenant-1',
+      'subscription:updated',
+      expect.objectContaining({
+        planCode: PlanCode.PRO,
+        paypalSubscriptionId: 'CAP-PLAN-1',
+      }),
+    );
   });
 });
