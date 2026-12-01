@@ -166,6 +166,7 @@ export class TwoFactorService {
       email: user.email,
       role: user.role,
       tenantId: user.tenantId,
+      twoFactorVerified: true,
     });
 
     const fullUser = await this.authRepository.findUserByIdWithTenant(user.id);

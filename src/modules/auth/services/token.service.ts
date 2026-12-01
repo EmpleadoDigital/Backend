@@ -41,6 +41,9 @@ export class TokenService {
       email: user.email,
       role: user.role,
       tenantId: user.tenantId,
+      ...(typeof user.twoFactorVerified === 'boolean'
+        ? { twoFactorVerified: user.twoFactorVerified }
+        : {}),
       type: 'access',
     };
     return this.jwtService.signAsync(payload, {
