@@ -5,6 +5,7 @@ export interface AuthenticatedUser {
   email: string;
   role: UserRole;
   tenantId: string | null;
+  twoFactorVerified?: boolean;
 }
 
 export interface AccessTokenPayload {
@@ -12,6 +13,7 @@ export interface AccessTokenPayload {
   email: string;
   role: UserRole;
   tenantId: string | null;
+  twoFactorVerified?: boolean;
   type: 'access';
 }
 

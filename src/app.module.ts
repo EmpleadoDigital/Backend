@@ -3,6 +3,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { CoreModule } from './core/core.module.js';
 import { RealtimeModule } from './core/realtime/realtime.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditLogModule } from './modules/audit-log/audit-log.module.js';
 import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -31,6 +32,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module.js';
     RealtimeModule,
     StorageModule,
     ScheduleModule.forRoot(),
+    AdminModule,
     AppointmentsModule,
     AuthModule,
     AuditLogModule,

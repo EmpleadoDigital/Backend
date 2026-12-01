@@ -93,6 +93,7 @@ export class AuthService {
       email: createdUser.email,
       role: createdUser.role,
       tenantId: createdUser.tenantId,
+      twoFactorVerified: false,
     });
 
     return {
@@ -220,6 +221,7 @@ export class AuthService {
       email: user.email,
       role: user.role,
       tenantId: user.tenantId,
+      twoFactorVerified: false,
     });
 
     return {
@@ -286,6 +288,7 @@ export class AuthService {
       email: stored.user.email,
       role: stored.user.role,
       tenantId: stored.user.tenantId,
+      twoFactorVerified: Boolean(stored.user.twoFactorEnabled),
     });
 
     return {
