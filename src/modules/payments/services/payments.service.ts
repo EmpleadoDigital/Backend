@@ -46,6 +46,15 @@ export class PaymentsService {
     this.subscriptionWebhookHandler = handler;
   }
 
+  getPayPalClientConfig() {
+    return {
+      configured: this.paypalSandbox.isConfigured(),
+      clientId: this.appConfig.paypalClientId || null,
+      mode: this.appConfig.paypalMode,
+      currency: 'MXN',
+    };
+  }
+
   async listPending(tenantId: string) {
     const rows = await this.repository.findPendingAppointments(tenantId);
     return rows.map((a) => ({

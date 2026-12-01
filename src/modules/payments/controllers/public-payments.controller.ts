@@ -18,6 +18,15 @@ import { PaymentsService } from '../services/payments.service.js';
 export class PublicPaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  @Get('paypal/config')
+  @ApiOperation({
+    summary:
+      'Configuracion publica de PayPal Sandbox (Client ID y modo) para el SDK de tarjeta en frontend',
+  })
+  getPayPalClientConfig() {
+    return this.paymentsService.getPayPalClientConfig();
+  }
+
   @Get('public/:paymentId')
   @ApiOperation({
     summary:
