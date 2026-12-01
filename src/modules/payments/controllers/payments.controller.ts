@@ -13,11 +13,14 @@ import { Roles } from '../../../core/decorators/roles.decorator.js';
 import type { AuthenticatedUser } from '../../auth/entities/authenticated-user.entity.js';
 import { RequiresFeature } from '../../plans/decorators/index.js';
 import { PlanGuard } from '../../plans/guards/plan.guard.js';
-import { RegisterManualPaymentDto } from '../dto/payments.dto.js';
+import {
+  CreatePayPalOrderDto,
+  RegisterManualPaymentDto,
+} from '../dto/payments.dto.js';
 import { PaymentsService } from '../services/payments.service.js';
 
 @ApiTags('Payments')
-@ApiBearerAuth()
+@ApiBearerAuth('access-token')
 @Roles(UserRole.OWNER)
 @UseGuards(PlanGuard)
 @RequiresFeature('payment_reminders')
@@ -51,6 +54,21 @@ export class PaymentsController {
     @Body() dto: RegisterManualPaymentDto,
   ) {
     return this.paymentsService.registerManual(
+      this.requireTenantId(user),
+      dto,
+    );
+  }
+
+  @Post('paypal/create-order')
+  @ApiOperation({
+    summary:
+      'Crea una orden real de PayPal REST API v2 Sandbox en MXN y devuelve approvalUrl',
+  })
+  createPayPalOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreatePayPalOrderDto,
+  ) {
+    return this.paymentsService.createPayPalOrder(
       this.requireTenantId(user),
       dto,
     );
